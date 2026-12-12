@@ -108,7 +108,7 @@ async function refresh(loud){
 }
 const pending=()=>sols.filter(s=>s.etapa==='bandeja');
 const cname=s=>s.clienteNombre||'Cliente';
-const summary=s=>s.articulos.slice(0,3).map(a=>a.detalle||String(a.enlace||'').replace(/^https?:\/\//,'').slice(0,40)||a.tienda).join(', ');
+const summary=s=>s.articulos.slice(0,3).map(a=>a.nombre||a.detalle||String(a.enlace||'').replace(/^https?:\/\//,'').slice(0,40)||a.tienda).join(', ');
 const waLink=(tel,text)=>{let d=String(tel||'').replace(/\D/g,'');if(d.length===8)d='53'+d;return `https://api.whatsapp.com/send?phone=${d}&text=${encodeURIComponent(text)}`};
 const safeUrl=u=>/^https?:\/\//i.test(u)?u:'';
 const ETAPA={'bandeja':['Por revisar','c-bandeja'],'con-dueno':['Con el dueño','c-con-dueno'],'aprobada':['Aprobada','c-aprobada'],'rechazada':['Rechazada','c-rechazada'],'cancelada':['Cancelada','c-cancelada']};
@@ -143,7 +143,7 @@ function solView(id){
  const s=sols.find(x=>x.id===id);
  if(!s){app.innerHTML='<div class="card">No encontré esa solicitud.</div><a class="btn" href="#solicitudes">Volver</a>';return}
  const [t,c]=ETAPA[s.etapa]||[s.etapa,''];
- const arts=s.articulos.map((a,i)=>{const u=safeUrl(a.enlace);return `<div class="card art"><h4>Artículo ${i+1} · ${esc(a.tienda||'')} · x${a.cantidad}</h4>
+ const arts=s.articulos.map((a,i)=>{const u=safeUrl(a.enlace);return `<div class="card art"><h4>${esc(a.nombre||'Artículo '+(i+1))} · ${esc(a.tienda||'')} · x${a.cantidad}</h4>
   ${a.enlace?`<small style="overflow-wrap:anywhere">${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(a.enlace.slice(0,80))}</a>`:esc(a.enlace)}</small>`:''}
   ${a.detalle?`<p style="margin:6px 0 0">${esc(a.detalle)}</p>`:''}
   ${a.foto&&a.foto.startsWith('data:image/jpeg;base64,')?`<img class="thumb" src="${a.foto}" alt="Foto del artículo ${i+1}">`:a.foto?'<small>Con foto</small>':''}</div>`}).join('');
@@ -224,7 +224,9 @@ function clientView(id){
 }
 
 /* ---------- pedido para un cliente ---------- */
-const blankArt=()=>({enlace:'',tienda:'Amazon',cantidad:'1',detalle:'',foto:''});
+const blankArt=()=>({nombre:'',enlace:'',tienda:'Amazon',cantidad:'1',specs:[],menu:false,foto:''});
+const SPECS=['Talla','Color','Modelo','Medida','Tamaño','Otras especificaciones'];
+const specText=a=>a.specs.filter(x=>x.v.trim()).map(x=>(x.k==='Otras especificaciones'?'':x.k+': ')+x.v.trim()).join(' · ');
 async function shrink(file){
  const url=URL.createObjectURL(file),img=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=url});
  URL.revokeObjectURL(url);if(!img)return '';
@@ -243,27 +245,35 @@ function orderForm(id){
  const arts=form.arts;
  app.innerHTML=`<h2>Pedido para ${esc(c.nombre)}</h2><p class="muted">Se envía directo al dueño, sin pasar por tu bandeja.</p>
  ${arts.map((a,i)=>`<div class="card art"><h4>Artículo ${i+1}</h4>${arts.length>1?`<button class="rm" data-rm="${i}">Quitar</button>`:''}
+ <label for="nm${i}">Nombre del artículo</label><input id="nm${i}" data-f="nombre" data-i="${i}" maxlength="120" autocomplete="off" value="${esc(a.nombre)}">
  <label for="en${i}">Enlace del artículo</label><input id="en${i}" data-f="enlace" data-i="${i}" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="https://" value="${esc(a.enlace)}">
  <div class="two"><div><label for="ti${i}">Tienda</label><select id="ti${i}" data-f="tienda" data-i="${i}">${STORES.map(t=>`<option ${t===a.tienda?'selected':''}>${t}</option>`).join('')}</select></div>
  <div><label for="ca${i}">Cantidad</label><input id="ca${i}" data-f="cantidad" data-i="${i}" inputmode="numeric" value="${esc(a.cantidad)}"></div></div>
- <label for="de${i}">Talla, color, modelo, estilo…</label><textarea id="de${i}" data-f="detalle" data-i="${i}" rows="2" maxlength="600">${esc(a.detalle)}</textarea>
+ ${a.specs.map((x,j)=>`<label for="sp${i}_${j}">${esc(x.k)}</label><div class="row" style="align-items:stretch"><input id="sp${i}_${j}" data-sp="${i}:${j}" maxlength="120" value="${esc(x.v)}" style="flex:1;min-width:0"><button data-sx="${i}:${j}" aria-label="Quitar ${esc(x.k)}" style="width:46px;margin:0;padding:0;color:#a32d22">✕</button></div>`).join('')}
+ <button data-menu="${i}" aria-expanded="${a.menu}" style="background:var(--pk-soft);border:1px dashed var(--pk);box-shadow:none;color:var(--pk-d);font-size:14px">+ Añadir especificación</button>
+ ${a.menu?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${SPECS.filter(k=>k==='Otras especificaciones'||!a.specs.some(x=>x.k===k)).map(k=>`<button data-pick="${i}:${esc(k)}" style="width:auto;margin:0;padding:8px 14px;font-size:14px;border-radius:20px">${esc(k)}</button>`).join('')}</div>`:''}
  ${a.foto?`<img class="thumb" src="${a.foto}" alt="Foto del artículo ${i+1}"><button data-nofoto="${i}">Quitar foto</button>`:`<label class="filebtn" for="fo${i}">Añadir una foto (opcional)</label><input id="fo${i}" data-foto="${i}" type="file" accept="image/*" hidden>`}</div>`).join('')}
  ${arts.length<10?'<button id="addart">+ Añadir otro artículo</button>':''}
  <label for="nota">Algo más del cliente (opcional)</label><textarea id="nota" rows="2" maxlength="600">${esc(form.nota)}</textarea>
  <label for="nsu">Nota para el dueño (opcional)</label><textarea id="nsu" rows="2" maxlength="400">${esc(form.notaSuc)}</textarea>
  <button class="pri" id="send">Enviar al dueño</button><a class="btn" href="#cliente-${esc(id)}">Cancelar</a>`;
  app.querySelectorAll('[data-f]').forEach(e=>{e.oninput=e.onchange=()=>{arts[+e.dataset.i][e.dataset.f]=e.value}});
+ app.querySelectorAll('[data-sp]').forEach(e=>e.oninput=()=>{const [i,j]=e.dataset.sp.split(':');arts[+i].specs[+j].v=e.value});
+ app.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.sx.split(':');arts[+i].specs.splice(+j,1);orderForm(id)});
+ app.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{const a=arts[+b.dataset.menu];a.menu=!a.menu;orderForm(id)});
+ app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.pick.split(':');const a=arts[+i];a.specs.push({k,v:''});a.menu=false;orderForm(id);const l=document.querySelectorAll('.art')[+i].querySelectorAll('[data-sp]');l[l.length-1].focus()});
  $('#nota').oninput=e=>{form.nota=e.target.value};$('#nsu').oninput=e=>{form.notaSuc=e.target.value};
  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{arts.splice(+b.dataset.rm,1);orderForm(id)});
  app.querySelectorAll('[data-nofoto]').forEach(b=>b.onclick=()=>{arts[+b.dataset.nofoto].foto='';orderForm(id)});
  app.querySelectorAll('[data-foto]').forEach(f=>f.onchange=async()=>{const file=f.files[0];if(!file)return;say('Preparando la foto…');const d=await shrink(file);if(!d)return say('No se pudo usar esa foto. Prueba con otra.');arts[+f.dataset.foto].foto=d;orderForm(id)});
  if($('#addart'))$('#addart').onclick=()=>{arts.push(blankArt());orderForm(id)};
  $('#send').onclick=async()=>{
-  const list=arts.filter(a=>a.enlace.trim()||a.detalle.trim());
-  if(!list.length)return say('Escribe el enlace o la descripción de al menos un artículo.');
+  const list=arts.filter(a=>a.nombre.trim()||a.enlace.trim()||specText(a));
+  if(!list.length)return say('Escribe el nombre de al menos un artículo.');
+  if(list.some(a=>!a.nombre.trim()))return say('Ponle nombre a cada artículo.');
   $('#send').disabled=true;$('#send').textContent='Enviando…';
   try{
-   await api('/api/sucursal/solicitar',{cliente:id,articulos:list.map(a=>{let e=a.enlace.trim();if(e&&!/^https?:\/\//i.test(e))e='https://'+e;return {enlace:e,tienda:a.tienda,cantidad:Math.max(1,parseInt(a.cantidad)||1),detalle:a.detalle.trim(),foto:a.foto}}),nota:form.nota.trim(),notaSuc:form.notaSuc.trim()});
+   await api('/api/sucursal/solicitar',{cliente:id,articulos:list.map(a=>{let e=a.enlace.trim();if(e&&!/^https?:\/\//i.test(e))e='https://'+e;return {nombre:a.nombre.trim(),enlace:e,tienda:a.tienda,cantidad:Math.max(1,parseInt(a.cantidad)||1),detalle:specText(a),foto:a.foto}}),nota:form.nota.trim(),notaSuc:form.notaSuc.trim()});
    form=null;say('Pedido enviado al dueño.');seg='hist';location.hash='#solicitudes';await refresh();
   }catch(err){if(err.status===401){logout();return}say(err.message);$('#send').disabled=false;$('#send').textContent='Enviar al dueño'}
  };
