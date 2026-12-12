@@ -70,6 +70,7 @@ body.f-ele :is(p,span,small,b,label,button,input,select,textarea,li,div,a,pre,st
 body.f-red :is(p,span,small,b,label,button,input,select,textarea,li,div,a,pre,strong){font-family:ui-rounded,'Trebuchet MS','Segoe UI',Roboto,sans-serif}
 body.bd :is(p,span,small,b,label,button,input,select,textarea,li,div,a,pre,strong){font-weight:700}
 body.it :is(p,span,small,b,label,button,input,select,textarea,li,div,a,pre,strong){font-style:italic}
+body.it nav a b{font-style:normal}
 body.dk{--bg1:#17161b;--bg2:#0f0e12;--paper:#26242c;--card:rgba(38,36,44,.94);--b1:#36333d;--b2:#28262e;--line2:rgba(255,255,255,.2);--ink:#ece9f2;--muted:#aaa7b3;--edge:rgba(255,255,255,.09);--shadow:0 0 0 1px rgba(255,255,255,.04),0 12px 26px -16px #000;--pk-soft:color-mix(in srgb,var(--pk) 22%,#1d1b22);--pk-t:color-mix(in srgb,var(--pk),#fff 45%);color-scheme:dark}
 body.dk .c-con-dueno{color:#f0cf7a;background:rgba(240,207,122,.14)}body.dk .c-aprobada{color:#6fd08c}body.dk .c-rechazada,body.dk .bad{color:#ff8d82}
 body.dk .sw button{border-color:#17161b}
@@ -88,7 +89,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v30';
+const APP_VER='v31';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
@@ -222,12 +223,14 @@ function clientForm(c){
  app.innerHTML=`<h2>${c?'Editar cliente':'Nuevo cliente'}</h2><form id="fc">
  <label for="nm">Nombre</label><input id="nm" value="${esc(c?c.nombre:'')}" autocomplete="off">
  <label for="tl">Teléfono</label><input id="tl" inputmode="tel" value="${esc(c?c.telefono:'')}" autocomplete="off">
+ <label for="dr">Dirección</label><input id="dr" value="${esc(c?c.direccion:'')}" autocomplete="off" placeholder="Calle, número, municipio">
+ <label for="cr">Correo (opcional)</label><input id="cr" type="email" inputmode="email" value="${esc(c?c.correo:'')}" autocomplete="off">
  <label for="pv">Provincia</label><select id="pv">${PROVS.map(p=>`<option ${p===p0?'selected':''}>${p}</option>`).join('')}</select>
  <button class="pri" id="ok" type="submit">${c?'Guardar':'Crear cliente y generar PIN'}</button></form><a class="btn" href="${c?'#cliente-'+esc(c.id):'#clientes'}">Cancelar</a>`;
  $('#fc').onsubmit=async e=>{
   e.preventDefault();$('#ok').disabled=true;
   try{
-   const d=await api('/api/sucursal/cliente',{id:c?c.id:'',nombre:$('#nm').value,telefono:$('#tl').value,provincia:$('#pv').value});
+   const d=await api('/api/sucursal/cliente',{id:c?c.id:'',nombre:$('#nm').value,telefono:$('#tl').value,direccion:$('#dr').value,correo:$('#cr').value,provincia:$('#pv').value});
    await refresh();
    if(c){say('Guardado.');location.hash='#cliente-'+c.id}
    else{const n=clients.find(x=>x.id===d.id)||{nombre:$('#nm').value,telefono:$('#tl').value};shown={id:d.id,pin:d.pin};location.hash='#cliente-'+d.id}
@@ -241,7 +244,7 @@ function clientView(id){
  const pin=shown&&shown.id===id?shown.pin:null;
  app.innerHTML=`<h2>${esc(c.nombre)}</h2>
  ${pin?pinCard(c,pin):''}
- <div class="card"><small>Teléfono</small><b>${esc(c.telefono)}</b><small style="margin-top:6px">Provincia</small><b>${esc(c.provincia||'—')}</b><small style="margin-top:6px">PIN</small><b>${c.pinPropio?'Lo cambió el propio cliente':'El que tú le diste'}</b></div>
+ <div class="card"><small>Teléfono</small><b>${esc(c.telefono)}</b><small style="margin-top:6px">Provincia</small><b>${esc(c.provincia||'—')}</b><small style="margin-top:6px">Dirección</small><b>${esc(c.direccion||'—')}</b>${c.correo?`<small style="margin-top:6px">Correo</small><b>${esc(c.correo)}</b>`:''}<small style="margin-top:6px">PIN</small><b>${c.pinPropio?'Lo cambió el propio cliente':'El que tú le diste'}</b></div>
  <a class="btn pri" href="#pedido-${esc(id)}">Hacer un pedido para este cliente</a>
  <a class="btn" href="#editar-${esc(id)}">Editar datos</a>
  <button id="np">Generar un PIN nuevo</button>
@@ -327,12 +330,16 @@ function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
  <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc(me.provincias.join(', ')||'ninguna todavía')}</small></div>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
+ <h3>Tasa de cambio</h3><div class="card"><small>Cuántos CUP vale 1 USD en tu provincia. La ven tus clientes en sus pagos.</small>
+ <label for="tsa">1 USD =</label><input id="tsa" inputmode="decimal" placeholder="Ej. 410" value="${me.tasa?esc(String(me.tasa)):''}"><button class="pri" id="tsg">Guardar tasa</button>
+ <small id="tsf">${me.tasaFecha?'Actualizada '+esc(new Date(me.tasaFecha).toLocaleDateString('es',{day:'numeric',month:'long'})):'Aún no has puesto tu tasa.'}</small></div>
  <h3>Personalización</h3><a class="card" href="#estilo" style="display:block;text-decoration:none;color:inherit"><small>Tema, color, fondo y letra</small><b>Personalizar mi app</b></a>
  <h3>Cambiar mi PIN</h3><form id="fp"><label for="pa">PIN actual</label><input id="pa" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
  <label for="pn">PIN nuevo (6 números)</label><input id="pn" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
  <button class="pri" type="submit">Cambiar PIN</button></form>
  <button id="out" class="bad" style="margin-top:22px">Salir</button>
  <p class="muted center" style="margin-top:18px">Versión ${APP_VER}</p><button id="upd">Buscar actualización</button>${offline?'<p class="muted center">Sin conexión: mostrando lo último guardado.</p>':''}`;
+ $('#tsg').onclick=async()=>{try{const d=await api('/api/sucursal/tasa',{tasa:$('#tsa').value});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;write('suc-yo',me);say('Tasa guardada.');accountView()}catch(err){say(err.message)}};
  $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
  $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
  $('#out').onclick=async()=>{try{await api('/api/sucursal/salir',{})}catch(e){}logout()};
