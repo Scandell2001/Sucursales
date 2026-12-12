@@ -24,7 +24,6 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--pk-d)
 button,.btn{display:block;width:100%;font:600 15px/1.3 system-ui,Roboto,sans-serif;text-align:center;text-decoration:none;border:1px solid var(--edge);background:linear-gradient(180deg,#fff,#f1ecee);color:var(--ink);border-radius:14px;padding:13px 14px;margin:12px 0 0;cursor:pointer;box-shadow:0 0 0 1px rgba(23,21,26,.08),0 3px 0 #ddd3d8;transition:transform .14s}
 button:active,.btn:active{transform:translateY(3px)}
 .pri{background:linear-gradient(180deg,var(--pk),var(--pk-d));color:#fff;box-shadow:0 3px 0 color-mix(in srgb,var(--pk),#000 55%)}
-.dark{background:linear-gradient(180deg,#34313a,#131216);color:#fff;box-shadow:0 3px 0 #000}
 .bad{color:#a32d22}
 button:disabled{opacity:.55}
 :focus-visible{outline:3px solid var(--pk);outline-offset:2px}
@@ -74,6 +73,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const APP_VER='v28';
+async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
 let token=read('suc-ficha'),me=read('suc-yo'),shop=read('suc-tienda')||{},sols=read('suc-sols')||[],clients=read('suc-clientes')||[];
@@ -226,6 +227,11 @@ function clientView(id){
 /* ---------- pedido para un cliente ---------- */
 const blankArt=()=>({nombre:'',enlace:'',tienda:'Amazon',cantidad:'1',specs:[],menu:false,foto:''});
 const SPECS=['Talla','Color','Modelo','Medida','Tamaño','Otras especificaciones'];
+const guessStore=u=>{const h=(String(u).match(/^(?:https?:\/\/)?([^\/?#\s]+)/i)||[])[1];if(!h)return '';const d=h.toLowerCase();
+ if(/(^|\.)(amazon\.[a-z.]+|amzn\.[a-z]+|a\.co)$/.test(d))return 'Amazon';
+ if(/(^|\.)(shein\.[a-z.]+|shein\.com|sheingsp\.com|shn\.[a-z]+)$/.test(d)||/shein/.test(d))return 'Shein';
+ if(/(^|\.)temu\.[a-z.]+$/.test(d)||/temu/.test(d))return 'Temu';
+ return ''};
 const specText=a=>a.specs.filter(x=>x.v.trim()).map(x=>(x.k==='Otras especificaciones'?'':x.k+': ')+x.v.trim()).join(' · ');
 async function shrink(file){
  const url=URL.createObjectURL(file),img=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=url});
@@ -258,6 +264,8 @@ function orderForm(id){
  <label for="nsu">Nota para el dueño (opcional)</label><textarea id="nsu" rows="2" maxlength="400">${esc(form.notaSuc)}</textarea>
  <button class="pri" id="send">Enviar al dueño</button><a class="btn" href="#cliente-${esc(id)}">Cancelar</a>`;
  app.querySelectorAll('[data-f]').forEach(e=>{e.oninput=e.onchange=()=>{arts[+e.dataset.i][e.dataset.f]=e.value}});
+ app.querySelectorAll('[data-f="enlace"]').forEach(e=>{const sync=()=>{const t=guessStore(e.value),i=+e.dataset.i;if(t&&arts[i].tienda!==t){arts[i].tienda=t;const sel=$('#ti'+i);if(sel)sel.value=t}};e.addEventListener('input',sync);e.addEventListener('change',sync)});
+
  app.querySelectorAll('[data-sp]').forEach(e=>e.oninput=()=>{const [i,j]=e.dataset.sp.split(':');arts[+i].specs[+j].v=e.value});
  app.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.sx.split(':');arts[+i].specs.splice(+j,1);orderForm(id)});
  app.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{const a=arts[+b.dataset.menu];a.menu=!a.menu;orderForm(id)});
@@ -287,8 +295,10 @@ function accountView(){
  <h3>Cambiar mi PIN</h3><form id="fp"><label for="pa">PIN actual</label><input id="pa" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
  <label for="pn">PIN nuevo (6 números)</label><input id="pn" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
  <button class="pri" type="submit">Cambiar PIN</button></form>
- <button id="out" class="bad" style="margin-top:22px">Salir</button>${offline?'<p class="muted center">Sin conexión: mostrando lo último guardado.</p>':''}`;
+ <button id="out" class="bad" style="margin-top:22px">Salir</button>
+ <p class="muted center" style="margin-top:18px">Versión ${APP_VER}</p><button id="upd">Buscar actualización</button>${offline?'<p class="muted center">Sin conexión: mostrando lo último guardado.</p>':''}`;
  $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
+ $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
  $('#out').onclick=async()=>{try{await api('/api/sucursal/salir',{})}catch(e){}logout()};
 }
 
