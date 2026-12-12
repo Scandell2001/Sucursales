@@ -55,7 +55,7 @@ hr{border:0;border-top:1px solid color-mix(in srgb,currentColor,transparent 85%)
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .filebtn{display:block;text-align:center;border:1px dashed color-mix(in srgb,var(--pk),#fff 40%);border-radius:13px;padding:11px;margin-top:10px;color:var(--pk-d);font-size:14px;cursor:pointer}
 .rm{width:auto;float:right;margin:-4px 0 0;padding:5px 12px;font-size:13px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);background:#111;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-top:3px solid var(--pk)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:#111;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-top:3px solid var(--pk)}
 nav a{color:#cfc9cd;text-decoration:none;text-align:center;font-size:12px;padding:7px 4px;border-radius:12px;position:relative}
 nav a b{display:block;font-size:20px;line-height:1.1}
 nav a.on{color:#fff;background:#2a2730}
@@ -86,7 +86,7 @@ body.dk .sw button{border-color:#17161b}
 <body>
 <header id="top" hidden><div class="logo" id="lg">L</div><b id="tt">Leah's Store<small id="ts"></small></b></header>
 <main id="app"></main>
-<nav id="tabs" hidden><a href="#solicitudes" data-t="solicitudes"><b>✉</b>Solicitudes<i id="nb" hidden></i></a><a href="#clientes" data-t="clientes"><b>☺</b>Clientes</a><a href="#avisos" data-t="avisos"><b>✦</b>Avisos<i id="na" hidden></i></a><a href="#cuenta" data-t="cuenta"><b>⚙</b>Cuenta</a></nav>
+<nav id="tabs" hidden><a href="#solicitudes" data-t="solicitudes"><b>✉</b>Solicitudes<i id="nb" hidden></i></a><a href="#clientes" data-t="clientes"><b>☺</b>Clientes</a><a href="#facturas" data-t="facturas"><b>▤</b>Facturas</a><a href="#avisos" data-t="avisos"><b>✦</b>Avisos<i id="na" hidden></i></a><a href="#cuenta" data-t="cuenta"><b>⚙</b>Cuenta</a></nav>
 <div id="msg" hidden role="status"></div>
 <script src="config.js"></script>
 <script>
@@ -96,7 +96,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v33';
+const APP_VER='v34';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
@@ -114,7 +114,7 @@ async function api(path,body,method){
   return d;
  }catch(e){if(!e.status)e.message='Sin conexión. Revisa tu internet.';throw e}finally{clearTimeout(t)}
 }
-function logout(){token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs','suc-cuenta'].forEach(k=>write(k,null));location.hash='';show()}
+function logout(){token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs','suc-cuenta','suc-facturas'].forEach(k=>write(k,null));location.hash='';show()}
 const hexOk=h=>/^#[0-9a-f]{6}$/i.test(h||'');
 const PREF0={tema:'claro',c:'',t:1,f:'',b:false,i:false,fondo:'suave',ts:0};
 const prefs=()=>Object.assign({},PREF0,read('suc-prefs')||{});
@@ -295,6 +295,79 @@ async function envioForm(id){
   ev.preventDefault();$('#eok').disabled=true;
   try{await api('/api/sucursal/envio',{cliente:id,pedido:$('#ep').value,metodo:$('#em').value,libras:$('#el').value,nota:$('#en').value});delete fichas[id];say('Factura creada.');location.hash='#cliente-'+id}
   catch(err){say(err.message);$('#eok').disabled=false}
+ };
+}
+/* ---------- facturas de la sucursal: lista y factura dibujada con su marca ---------- */
+let facts=read('suc-facturas')||[],fq='',ftipo='todas';
+async function loadFacts(){const d=await api('/api/sucursal/facturas');facts=d.facturas;write('suc-facturas',facts);return facts}
+function invoicesView(){
+ const draw=()=>{
+  const q=fq.trim().toLowerCase();
+  const l=facts.map((x,i)=>({x,i})).filter(({x})=>(ftipo==='todas'||(ftipo==='pagar'?x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado:x.tipo===ftipo))&&(!q||(x.nombre+' '+x.f.numero).toLowerCase().includes(q)));
+  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(x.f.fecha)}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':esc(x.f.estado||'')}</small></div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
+ };
+ app.innerHTML=`<h2>Facturas</h2><p class="muted">Todas las facturas de tus clientes. Ábrelas para enviarlas por WhatsApp o guardarlas.</p>
+ <input id="fq" type="search" placeholder="Buscar cliente o número" value="${esc(fq)}">
+ <div class="seg" id="ft" style="margin-top:10px">${[['todas','Todas'],['pedido','Pedidos'],['envio','Envíos'],['pagar','Por cobrar']].map(([v,t])=>`<button data-v="${v}" class="${ftipo===v?'on':''}">${t}</button>`).join('')}</div><div id="fl"></div>`;
+ draw();
+ $('#fq').oninput=e=>{fq=e.target.value;draw()};
+ app.querySelectorAll('#ft button').forEach(b=>b.onclick=()=>{ftipo=b.dataset.v;invoicesView()});
+ loadFacts().then(()=>{if(location.hash==='#facturas'&&$('#fl'))draw()}).catch(()=>{});
+}
+const loadImgSrc=u=>new Promise(r=>{if(!u)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u});
+async function drawFactura(x){
+ const f=x.f,col=(me.marca&&/^#[0-9a-f]{6}$/i.test(me.marca.color||''))?me.marca.color:'#d6336c',W=1080,SC=1;
+ const logo=await loadImgSrc(me.marca&&/^data:image\//.test(me.marca.logo||'')?me.marca.logo:'');
+ const lines=f.lineas||[],rows=f.cuentas||[];
+ const H=440+lines.length*96+rows.length*54+(f.totalCup?54:0)+(f.pagado?54:0)+(f.restaCup&&f.resta!=='0.00 USD'?48:0)+(f.tasa?50:0)+(f.nota?50:0)+330;
+ const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d');g.scale(2,2);
+ const F='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ g.fillStyle='#fff';g.fillRect(0,0,W,H);
+ g.fillStyle=col;g.fillRect(0,0,W,210);
+ let tx=60;
+ if(logo){const k=Math.min(130/logo.width,130/logo.height);const w=logo.width*k,h=logo.height*k;g.fillStyle='#fff';g.beginPath();g.roundRect(48,38,w+24,h+24,22);g.fill();g.drawImage(logo,60,50,w,h);tx=60+w+44}
+ g.fillStyle='#fff';g.textBaseline='alphabetic';g.font=`700 52px ${F}`;g.fillText(me.nombre||'',tx,100);
+ g.font=`400 28px ${F}`;g.globalAlpha=.92;g.fillText([me.telefono,(me.marca&&me.marca.lema)||''].filter(Boolean).join('  ·  '),tx,146);g.globalAlpha=1;
+ g.font=`700 30px ${F}`;g.textAlign='right';g.fillText((x.tipo==='envio'?'FACTURA DE ENVÍO ':'FACTURA DE PEDIDO ')+f.numero,W-60,100);g.font=`400 26px ${F}`;g.fillText(f.fecha+(f.estado?'  ·  '+f.estado:''),W-60,146);g.textAlign='left';
+ let y=270;
+ g.fillStyle='#8a8790';g.font=`600 24px ${F}`;g.fillText('CLIENTE',60,y);g.fillStyle='#1b1a1f';g.font=`700 40px ${F}`;g.fillText(x.nombre||'Cliente',60,y+48);
+ y+=110;g.strokeStyle='#e7e3ea';g.lineWidth=2;g.beginPath();g.moveTo(60,y);g.lineTo(W-60,y);g.stroke();y+=56;
+ for(const l of lines){
+  g.fillStyle='#1b1a1f';g.font=`600 32px ${F}`;g.fillText(String(l.texto||'').slice(0,40),60,y);g.textAlign='right';g.font=`700 32px ${F}`;g.fillText(l.importe||'',W-60,y);g.textAlign='left';
+  if(l.detalle){g.fillStyle='#8a8790';g.font=`400 25px ${F}`;g.fillText(String(l.detalle).slice(0,60),60,y+34)}
+  y+=96;
+ }
+ g.strokeStyle='#e7e3ea';g.beginPath();g.moveTo(60,y-30);g.lineTo(W-60,y-30);g.stroke();y+=16;
+ for(const r of rows){g.fillStyle='#55525b';g.font=`400 29px ${F}`;g.fillText(r[0],60,y);g.textAlign='right';g.fillText(r[1],W-60,y);g.textAlign='left';y+=54}
+ y+=14;g.fillStyle=col;g.globalAlpha=.1;g.fillRect(40,y-48,W-80,92);g.globalAlpha=1;
+ g.fillStyle='#1b1a1f';g.font=`700 40px ${F}`;g.fillText('Total',60,y+14);g.textAlign='right';g.fillText(f.total,W-60,y+14);g.textAlign='left';y+=90;
+ if(f.totalCup){g.fillStyle='#55525b';g.font=`400 28px ${F}`;g.textAlign='right';g.fillText('En CUP  '+f.totalCup,W-60,y);g.textAlign='left';y+=54}
+ if(f.pagado){g.fillStyle='#2f7d4f';g.font=`600 30px ${F}`;g.fillText('Pagado',60,y);g.textAlign='right';g.fillText(f.pagado,W-60,y);g.textAlign='left';y+=54}
+ const debe=f.resta&&f.resta!=='0.00 USD';
+ g.fillStyle=debe?'#b3261e':'#2f7d4f';g.font=`700 36px ${F}`;g.fillText(debe?'Por pagar':'Pagada',60,y);if(debe){g.textAlign='right';g.fillText(f.resta,W-60,y);g.textAlign='left'}y+=50;
+ if(debe&&f.restaCup){g.fillStyle='#55525b';g.font=`400 28px ${F}`;g.textAlign='right';g.fillText(f.restaCup,W-60,y);g.textAlign='left';y+=48}
+ if(f.tasa){g.fillStyle='#8a8790';g.font=`400 25px ${F}`;g.fillText(f.tasa,60,y+14);y+=50}
+ if(f.nota){g.fillStyle='#55525b';g.font=`italic 26px ${F}`;g.fillText(String(f.nota).slice(0,70),60,y+14);y+=50}
+ g.fillStyle='#8a8790';g.font=`400 24px ${F}`;g.fillText('Gracias por confiar en '+(me.nombre||'nosotros')+'.',60,H-50);
+ g.fillStyle=col;g.fillRect(0,H-14,W,14);
+ return cv;
+}
+async function sheetView(i){
+ const x=facts[i];
+ if(!x){location.hash='#facturas';return}
+ app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p><div id="sh"><p class="muted center">Preparando factura…</p></div>
+ <button class="pri" id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button><a class="btn" href="#facturas">Volver a facturas</a>`;
+ let cv;try{cv=await drawFactura(x)}catch(e){$('#sh').innerHTML='<div class="card">No se pudo dibujar la factura.</div>';return}
+ if(location.hash!=='#factura-'+i)return;
+ cv.style.cssText='width:100%;height:auto;border-radius:14px;border:1px solid #e7e3ea';$('#sh').innerHTML='';$('#sh').appendChild(cv);
+ const blob=()=>new Promise(r=>cv.toBlob(r,'image/png'));
+ const name=`Factura ${x.f.numero}.png`;
+ const text=`Hola ${(x.nombre||'').split(' ')[0]}, te envío tu factura ${x.f.numero} de ${me.nombre}. Total: ${x.f.total}${x.f.resta&&x.f.resta!=='0.00 USD'?'. Por pagar: '+x.f.resta:'. Pagada'}.`;
+ $('#shg').onclick=async()=>{const b=await blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+ $('#shw').onclick=async()=>{
+  const b=await blob(),file=new File([b],name,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return}}catch(e){if(e&&e.name==='AbortError')return}
+  window.open(waLink(x.telefono,text),'_blank','noopener');say('Se abrió WhatsApp con el mensaje. Guarda la imagen y adjúntala.');
  };
 }
 function invoiceView(ref){
@@ -494,13 +567,15 @@ function show(){
  $('#top').hidden=false;$('#tabs').hidden=false;skin();
  const h=location.hash.slice(1)||'solicitudes';
  const [k,id]=[h.split('-')[0],h.slice(h.indexOf('-')+1)];
- tab=['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
+ tab=['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='facturas'||k==='factura'?'facturas':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  const n=pending().length;$('#nb').hidden=!n;$('#nb').textContent=n;
  const nu=h==='avisos'?0:unseen().length;$('#na').hidden=!nu;$('#na').textContent=nu;
  if(h==='clientes')clientsView();
  else if(h==='nuevo-cliente')clientForm(null);
  else if(k==='cliente')clientView(id);
+ else if(h==='facturas')invoicesView();
+ else if(k==='factura')sheetView(+id);
  else if(k==='fac')invoiceView(id);
  else if(k==='envio')envioForm(id);
  else if(k==='editar')clientForm(clients.find(x=>x.id===id)||null);
