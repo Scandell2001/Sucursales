@@ -1,0 +1,36 @@
+SCANDELL'S STORE - Guía de instalación (Android)
+
+A) PUBLICAR (una sola vez, gratis, con GitHub Pages)
+1. Crea una cuenta en github.com. Si no abre, usa tu VPN.
+2. Crea un repositorio nuevo, público, llamado: facturas
+3. Descomprime este ZIP. En el repositorio: "Add file" > "Upload files",
+   sube todos los archivos (sueltos, no dentro de una carpeta) y confirma.
+4. Settings > Pages > Source: "Deploy from a branch" > rama "main", carpeta
+   "/ (root)" > Save.
+5. Espera unos minutos. Aparecerá la dirección, parecida a
+   https://TU-USUARIO.github.io/facturas/
+
+El repositorio público contiene solo el programa. Tus clientes, facturas y
+tarjetas se guardan en tu teléfono. No subas copias de seguridad a GitHub.
+
+B) INSTALAR
+1. Abre esa dirección en Chrome, con internet.
+2. Menú (tres puntos) > "Instalar app" o "Añadir a pantalla de inicio".
+3. Ábrela desde el icono. Ya funciona sin internet.
+
+C) PRIMEROS PASOS
+1. Ajustes: sube tu logo y pon tu teléfono.
+2. Cuentas: escribe los datos de cada método de pago.
+3. Crea una factura de prueba y compártela contigo.
+
+IMPORTANTE
+- Si borras los datos de Chrome o cambias de teléfono, pierdes las facturas.
+  Haz copia cada semana (Ajustes > Compartir copia).
+- Para restaurar: descarga el archivo de la copia y elígelo en Ajustes.
+
+ACTUALIZAR A UNA VERSIÓN NUEVA (sin perder datos)
+1. Primero haz una copia de seguridad (Ajustes > Compartir copia).
+2. En tu mismo repositorio: "Add file" > "Upload files", sube los archivos
+   nuevos con los mismos nombres y confirma.
+3. Espera unos minutos, abre la app con internet, ciérrala y vuelve a abrirla.
+No desinstales la app ni borres los datos de Chrome.
