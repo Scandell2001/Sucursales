@@ -96,7 +96,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v32';
+const APP_VER='v33';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
@@ -114,7 +114,7 @@ async function api(path,body,method){
   return d;
  }catch(e){if(!e.status)e.message='Sin conexión. Revisa tu internet.';throw e}finally{clearTimeout(t)}
 }
-function logout(){token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs'].forEach(k=>write(k,null));location.hash='';show()}
+function logout(){token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs','suc-cuenta'].forEach(k=>write(k,null));location.hash='';show()}
 const hexOk=h=>/^#[0-9a-f]{6}$/i.test(h||'');
 const PREF0={tema:'claro',c:'',t:1,f:'',b:false,i:false,fondo:'suave',ts:0};
 const prefs=()=>Object.assign({},PREF0,read('suc-prefs')||{});
@@ -249,26 +249,71 @@ const fichas={};
 async function loadFicha(id){const d=await api('/api/sucursal/ficha',{id});fichas[id]=d;return d}
 function fichaHtml(id,d){
  const live=(d.pedidos||[]).map((p,n)=>[p,n]).filter(([p])=>p.factura||p.envio);
+ const efx=n=>{const e=(d.pedidos[n]||{}).envio;return e?`<small>Envío ${esc(e.numero)}: ${esc(e.estado)}${e.resta&&e.resta!=='0.00 USD'?' · debe '+esc(e.resta):''}</small>`:''}
  const reg=(d.regalos||[]).length;
  return `<div class="card"><div class="two"><div><small>Compras</small><b>${d.compras||0}</b></div><div><small>Regalos</small><b>${reg}</b></div>
  <div><small>Fondo</small><b>${esc((d.fondo||{}).texto||'0.00 USD')}</b></div><div><small>Por pagar</small><b>${esc(d.debe||'0.00 USD')}</b></div></div>${d.vip?'<small style="margin-top:8px">Cliente VIP</small>':''}</div>
- ${live.length?`<h3>Sus pedidos</h3>${live.map(([p,n])=>{const f=p.factura||p.envio;return `<a class="card" href="#fac-${esc(id)}.${n}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${p.cancelado?'Cancelado':esc(STEPS[p.paso]||STEPS[0])}</b><small>Pedido ${esc(f.numero)} · ${esc(f.fecha)}</small></div><div style="text-align:right"><b>${esc(f.total)}</b>${f.resta&&f.resta!=='0.00 USD'?`<small>Debe ${esc(f.resta)}</small>`:'<small>Pagado</small>'}</div></div></a>`}).join('')}`:'<p class="muted">Todavía no tiene pedidos aprobados.</p>'}`;
+ ${live.length?`<h3>Sus pedidos</h3>${live.map(([p,n])=>{const f=p.factura||p.envio;return `<a class="card" href="#fac-${esc(id)}.${n}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${p.cancelado?'Cancelado':p.factura?esc(STEPS[p.paso]||STEPS[0]):'Envío'}</b><small>${p.factura?'Pedido':'Envío'} ${esc(f.numero)} · ${esc(f.fecha)}</small>${p.factura?efx(n):''}</div><div style="text-align:right"><b>${esc(f.total)}</b>${f.resta&&f.resta!=='0.00 USD'?`<small>Debe ${esc(f.resta)}</small>`:'<small>Pagado</small>'}</div></div></a>`}).join('')}`:'<p class="muted">Todavía no tiene pedidos aprobados.</p>'}`;
+}
+const METODOS=['Efectivo USD','Zelle','PayPal','Efectivo CUP','Transferencia CUP'];
+const envPay=e=>{
+ if(!e||!e.propio)return '';
+ return `${(e.pagos||[]).length?`<div class="card"><h4 style="margin:0 0 6px">Pagos recibidos</h4>${e.pagos.map(g=>`<div class="row"><span>${esc(g.fecha)} · ${esc(g.metodo)}</span><b>${esc(g.texto)}</b></div>`).join('')}</div>`:''}
+ ${e.anulada?'':`${e.resta&&e.resta!=='0.00 USD'?`<div class="card"><h4 style="margin:0 0 6px">Registrar un pago</h4><label for="pm">Forma de pago</label><select id="pm">${METODOS.map(m=>`<option>${m}</option>`).join('')}</select>
+ <label for="pk" id="plk">Monto en USD</label><input id="pk" inputmode="decimal" placeholder="${esc(e.resta.replace(' USD',''))}"><button class="pri" id="pgo">Guardar pago</button></div>`:''}
+ <button id="pan" class="bad">Anular esta factura</button>`}`;
+};
+function wirePay(cid,e){
+ if(!e||!e.propio||e.anulada)return;
+ const done=async()=>{delete fichas[cid];await loadFicha(cid);invoiceView(location.hash.slice(5))};
+ if($('#pm'))$('#pm').onchange=()=>{$('#plk').textContent=/CUP/.test($('#pm').value)?'Monto en CUP':'Monto en USD'};
+ if($('#pgo'))$('#pgo').onclick=async()=>{try{$('#pgo').disabled=true;await api('/api/sucursal/envio/pago',{id:e.id,metodo:$('#pm').value,monto:$('#pk').value});say('Pago guardado.');await done()}catch(err){say(err.message);$('#pgo').disabled=false}};
+ $('#pan').onclick=async()=>{
+  if(!$('#pan').dataset.s){$('#pan').dataset.s=1;$('#pan').textContent='Toca otra vez para anularla';setTimeout(()=>{if($('#pan')){delete $('#pan').dataset.s;$('#pan').textContent='Anular esta factura'}},3500);return}
+  try{await api('/api/sucursal/envio/anular',{id:e.id});say('Factura anulada.');delete fichas[cid];location.hash='#cliente-'+cid}catch(err){say(err.message)}
+ };
+}
+let cuenta=read('suc-cuenta');
+async function loadCuenta(){const d=await api('/api/sucursal/cuenta');cuenta=d;write('suc-cuenta',d);return d}
+async function envioForm(id){
+ const c=clients.find(x=>x.id===id);
+ if(!c){location.hash='#clientes';return}
+ app.innerHTML='<p class="muted center">Cargando…</p>';
+ let f=fichas[id],cu=cuenta;
+ try{[f,cu]=await Promise.all([loadFicha(id),loadCuenta()])}catch(e){if(!f||!cu){app.innerHTML=`<div class="card">${esc(e.message)}</div><a class="btn" href="#cliente-${esc(id)}">Volver</a>`;return}}
+ const peds=(f.pedidos||[]).filter(p=>p.factura&&!p.envio&&!p.cancelado);
+ app.innerHTML=`<h2>Factura de envío</h2><p class="muted">Para ${esc(c.nombre)}</p><form id="fe">
+ <label for="ep">Pedido</label><select id="ep"><option value="">Sin pedido (envío suelto)</option>${peds.map(p=>`<option value="${esc(p.factura.numero)}">Pedido ${esc(p.factura.numero)} · ${esc(p.factura.total)}</option>`).join('')}</select>
+ <label for="em">Tipo de envío</label><select id="em"><option value="air">Aéreo (${esc((cu.tarifas.air.cliente/100).toFixed(2))} USD por libra)</option><option value="sea">Marítimo (${esc((cu.tarifas.sea.cliente/100).toFixed(2))} USD por libra)</option></select>
+ <label for="el">Libras</label><input id="el" inputmode="decimal" placeholder="Ej. 4.5" autocomplete="off">
+ <div class="card" id="ev"><small>Total para el cliente</small><b>0.00 USD</b></div>
+ <label for="en">Nota (opcional)</label><input id="en" maxlength="200">
+ <button class="pri" id="eok" type="submit">Crear factura</button></form><a class="btn" href="#cliente-${esc(id)}">Cancelar</a>`;
+ const calc=()=>{const lb=parseFloat(String($('#el').value).replace(',','.'))||0,t=cu.tarifas[$('#em').value];$('#ev').innerHTML=`<small>Total para el cliente</small><b>${(Math.round(lb*t.cliente)/100).toFixed(2)} USD</b><small>Tu ganancia: ${(Math.round(lb*(t.cliente-t.deuda))/100).toFixed(2)} USD</small>`};
+ $('#el').oninput=calc;$('#em').onchange=calc;
+ $('#fe').onsubmit=async ev=>{
+  ev.preventDefault();$('#eok').disabled=true;
+  try{await api('/api/sucursal/envio',{cliente:id,pedido:$('#ep').value,metodo:$('#em').value,libras:$('#el').value,nota:$('#en').value});delete fichas[id];say('Factura creada.');location.hash='#cliente-'+id}
+  catch(err){say(err.message);$('#eok').disabled=false}
+ };
 }
 function invoiceView(ref){
  const [id,n]=ref.split('.'),c=clients.find(x=>x.id===id);
  const draw=d=>{
   const p=(d.pedidos||[])[+n];
   if(!c||!p){app.innerHTML='<div class="card">No encontré ese pedido.</div><a class="btn" href="#clientes">Volver</a>';return}
-  const box=(f,t)=>f?`<div class="card"><h4 style="margin:0 0 6px">${t} ${esc(f.numero)}</h4><small>${esc(f.fecha)} · ${esc(f.estado||'')}</small>
+  const box=(f,t)=>f?`<div class="card"><h4 style="margin:0 0 6px">${t} ${esc(f.numero)}${f.anulada?' (anulada)':''}</h4><small>${esc(f.fecha)} · ${esc(f.estado||'')}</small>
    ${(f.lineas||[]).map(l=>`<div class="row" style="margin-top:8px"><div>${esc(l.texto)}${l.detalle?`<small>${esc(l.detalle)}</small>`:''}</div><b>${esc(l.importe)}</b></div>`).join('')}
    <hr>${(f.cuentas||[]).map(r=>`<div class="row"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}
    <div class="row"><b>Total</b><b>${esc(f.total)}</b></div>${f.totalCup?`<div class="row"><span>En CUP</span><span>${esc(f.totalCup)}</span></div>`:''}
    ${f.pagado?`<div class="row"><span>Pagado</span><span>${esc(f.pagado)}</span></div>`:''}<div class="row"><span>Por pagar</span><b>${esc(f.resta)}</b></div>${f.tasa?`<small>${esc(f.tasa)}</small>`:''}</div>`:'';
   app.innerHTML=`<h2>${esc(c.nombre)}</h2>
-  <div class="card"><b>${p.cancelado?'Pedido cancelado':esc(STEPS[p.paso]||STEPS[0])}</b>${p.rastreo?`<small>Rastreo: ${esc(p.rastreo)}</small>`:''}${p.detalle?`<small>${esc(p.detalle)}</small>`:''}${p.demora?`<small>${esc(p.demora)}</small>`:''}
-  ${p.cancelado?'':`<ol class="steps" style="margin-top:12px">${STEPS.map((t,i)=>`<li class="${i<=p.paso?'done':''} ${i===p.paso?'now':''}">${t}</li>`).join('')}</ol>`}</div>
+  ${p.factura?`<div class="card"><b>${p.cancelado?'Pedido cancelado':esc(STEPS[p.paso]||STEPS[0])}</b>${p.rastreo?`<small>Rastreo: ${esc(p.rastreo)}</small>`:''}${p.detalle?`<small>${esc(p.detalle)}</small>`:''}${p.demora?`<small>${esc(p.demora)}</small>`:''}
+  ${p.cancelado?'':`<ol class="steps" style="margin-top:12px">${STEPS.map((t,i)=>`<li class="${i<=p.paso?'done':''} ${i===p.paso?'now':''}">${t}</li>`).join('')}</ol>`}</div>`:''}
   ${box(p.factura,'Factura del pedido')}${box(p.envio,'Factura de envío')}
+  ${envPay(p.envio)}
   <a class="btn" href="#cliente-${esc(id)}">Volver al cliente</a>`;
+  wirePay(id,p.envio);
  };
  app.innerHTML='<p class="muted center">Cargando…</p>';
  if(fichas[id])draw(fichas[id]);
@@ -283,7 +328,8 @@ function clientView(id){
  ${pin?pinCard(c,pin):''}
  <div class="card"><small>Teléfono</small><b>${esc(c.telefono)}</b><small style="margin-top:6px">Provincia</small><b>${esc(c.provincia||'—')}</b><small style="margin-top:6px">Dirección</small><b>${esc(c.direccion||'—')}</b>${c.correo?`<small style="margin-top:6px">Correo</small><b>${esc(c.correo)}</b>`:''}<small style="margin-top:6px">PIN</small><b>${c.pinPropio?'Lo cambió el propio cliente':'El que tú le diste'}</b></div>
  <div id="fx"></div>
- <a class="btn pri" href="#pedido-${esc(id)}">Hacer un pedido para este cliente</a>
+ <a class="btn pri" href="#envio-${esc(id)}">Hacer factura de envío</a>
+ <a class="btn" href="#pedido-${esc(id)}">Hacer un pedido para este cliente</a>
  <a class="btn" href="#editar-${esc(id)}">Editar datos</a>
  <button id="np">Generar un PIN nuevo</button>
  <a class="btn" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,'Hola '+c.nombre.split(' ')[0]+','))}">Escribirle por WhatsApp</a>
@@ -370,6 +416,7 @@ function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
  <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc(me.provincias.join(', ')||'ninguna todavía')}</small></div>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
+ <h3>Mi cuenta con el dueño</h3><div class="card" id="ctn"><small>Cargando…</small></div>
  <h3>Tasa de cambio</h3><div class="card"><small>Cuántos CUP vale 1 USD en tu provincia. La ven tus clientes en sus pagos.</small>
  <label for="tsa">1 USD =</label><input id="tsa" inputmode="decimal" placeholder="Ej. 410" value="${me.tasa?esc(String(me.tasa)):''}"><button class="pri" id="tsg">Guardar tasa</button>
  <small id="tsf">${me.tasaFecha?'Actualizada '+esc(new Date(me.tasaFecha).toLocaleDateString('es',{day:'numeric',month:'long'})):'Aún no has puesto tu tasa.'}</small></div>
@@ -379,6 +426,9 @@ function accountView(){
  <button class="pri" type="submit">Cambiar PIN</button></form>
  <button id="out" class="bad" style="margin-top:22px">Salir</button>
  <p class="muted center" style="margin-top:18px">Versión ${APP_VER}</p><button id="upd">Buscar actualización</button>${offline?'<p class="muted center">Sin conexión: mostrando lo último guardado.</p>':''}`;
+ const pintaCta=d=>{const u=c=>(c/100).toFixed(2)+' USD';$('#ctn').innerHTML=`<div class="two"><div><small>Libras enviadas</small><b>${Math.round((d.air+d.sea)*100)/100}</b></div><div><small>Facturado</small><b>${u(d.facturado)}</b></div><div><small>Cobrado</small><b>${u(d.cobrado)}</b></div><div><small>Mi ganancia</small><b>${u(d.ganancia)}</b></div></div><hr><div class="row"><span>Debo al dueño por envíos</span><b>${u(d.debe)}</b></div><small>Tus tarifas: aéreo cobras ${u(d.tarifas.air.cliente)}/lb y debes ${u(d.tarifas.air.deuda)}/lb; marítimo cobras ${u(d.tarifas.sea.cliente)}/lb y debes ${u(d.tarifas.sea.deuda)}/lb.</small>`};
+ if(cuenta)pintaCta(cuenta);
+ loadCuenta().then(d=>{if($('#ctn'))pintaCta(d)}).catch(()=>{if($('#ctn')&&!cuenta)$('#ctn').innerHTML='<small>No se pudo cargar. Revisa tu conexión.</small>'});
  $('#tsg').onclick=async()=>{try{const d=await api('/api/sucursal/tasa',{tasa:$('#tsa').value});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;write('suc-yo',me);say('Tasa guardada.');accountView()}catch(err){say(err.message)}};
  $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
  $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
@@ -444,7 +494,7 @@ function show(){
  $('#top').hidden=false;$('#tabs').hidden=false;skin();
  const h=location.hash.slice(1)||'solicitudes';
  const [k,id]=[h.split('-')[0],h.slice(h.indexOf('-')+1)];
- tab=['clientes','cliente','nuevo','editar','pedido','fac'].includes(k)?'clientes':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
+ tab=['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  const n=pending().length;$('#nb').hidden=!n;$('#nb').textContent=n;
  const nu=h==='avisos'?0:unseen().length;$('#na').hidden=!nu;$('#na').textContent=nu;
@@ -452,6 +502,7 @@ function show(){
  else if(h==='nuevo-cliente')clientForm(null);
  else if(k==='cliente')clientView(id);
  else if(k==='fac')invoiceView(id);
+ else if(k==='envio')envioForm(id);
  else if(k==='editar')clientForm(clients.find(x=>x.id===id)||null);
  else if(k==='pedido')orderForm(id);
  else if(h==='cuenta')accountView();
