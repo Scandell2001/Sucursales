@@ -45,6 +45,13 @@ button.card{text-align:left;font-weight:400;margin:0 0 11px;display:block}
 .art{border-left:4px solid var(--pk)}
 .art h4{margin:0 0 6px;font-size:14px}
 .thumb{display:block;max-width:100%;max-height:260px;border-radius:12px;margin:8px 0}
+.steps{list-style:none;margin:0;padding:0}.steps li{position:relative;padding:0 0 16px 32px;color:var(--mut,#8b8990)}
+.steps li::before{content:"";position:absolute;left:4px;top:3px;width:13px;height:13px;border-radius:50%;border:2px solid #cfcbc0;background:var(--paper,#fff)}
+.steps li::after{content:"";position:absolute;left:11px;top:20px;bottom:0;width:2px;background:#e4e0d6}
+.steps li:last-child{padding-bottom:0}.steps li:last-child::after{display:none}
+.steps li.done{color:inherit}.steps li.done::before{border-color:var(--pk);background:var(--pk)}.steps li.done::after{background:var(--pk)}
+.steps li.now{font-weight:700}.steps li.now::before{box-shadow:0 0 0 5px color-mix(in srgb,var(--pk),transparent 70%)}
+hr{border:0;border-top:1px solid color-mix(in srgb,currentColor,transparent 85%);margin:10px 0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .filebtn{display:block;text-align:center;border:1px dashed color-mix(in srgb,var(--pk),#fff 40%);border-radius:13px;padding:11px;margin-top:10px;color:var(--pk-d);font-size:14px;cursor:pointer}
 .rm{width:auto;float:right;margin:-4px 0 0;padding:5px 12px;font-size:13px}
@@ -89,7 +96,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v31';
+const APP_VER='v32';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
@@ -237,6 +244,36 @@ function clientForm(c){
   }catch(err){say(err.message);$('#ok').disabled=false}
  };
 }
+const STEPS=['Pedido tomado','Comprado en tienda','En camino a la agencia','En la agencia (Miami)','En camino a Cuba','Recibido en Cuba','Listo para entregar','Entregado'];
+const fichas={};
+async function loadFicha(id){const d=await api('/api/sucursal/ficha',{id});fichas[id]=d;return d}
+function fichaHtml(id,d){
+ const live=(d.pedidos||[]).map((p,n)=>[p,n]).filter(([p])=>p.factura||p.envio);
+ const reg=(d.regalos||[]).length;
+ return `<div class="card"><div class="two"><div><small>Compras</small><b>${d.compras||0}</b></div><div><small>Regalos</small><b>${reg}</b></div>
+ <div><small>Fondo</small><b>${esc((d.fondo||{}).texto||'0.00 USD')}</b></div><div><small>Por pagar</small><b>${esc(d.debe||'0.00 USD')}</b></div></div>${d.vip?'<small style="margin-top:8px">Cliente VIP</small>':''}</div>
+ ${live.length?`<h3>Sus pedidos</h3>${live.map(([p,n])=>{const f=p.factura||p.envio;return `<a class="card" href="#fac-${esc(id)}.${n}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${p.cancelado?'Cancelado':esc(STEPS[p.paso]||STEPS[0])}</b><small>Pedido ${esc(f.numero)} · ${esc(f.fecha)}</small></div><div style="text-align:right"><b>${esc(f.total)}</b>${f.resta&&f.resta!=='0.00 USD'?`<small>Debe ${esc(f.resta)}</small>`:'<small>Pagado</small>'}</div></div></a>`}).join('')}`:'<p class="muted">Todavía no tiene pedidos aprobados.</p>'}`;
+}
+function invoiceView(ref){
+ const [id,n]=ref.split('.'),c=clients.find(x=>x.id===id);
+ const draw=d=>{
+  const p=(d.pedidos||[])[+n];
+  if(!c||!p){app.innerHTML='<div class="card">No encontré ese pedido.</div><a class="btn" href="#clientes">Volver</a>';return}
+  const box=(f,t)=>f?`<div class="card"><h4 style="margin:0 0 6px">${t} ${esc(f.numero)}</h4><small>${esc(f.fecha)} · ${esc(f.estado||'')}</small>
+   ${(f.lineas||[]).map(l=>`<div class="row" style="margin-top:8px"><div>${esc(l.texto)}${l.detalle?`<small>${esc(l.detalle)}</small>`:''}</div><b>${esc(l.importe)}</b></div>`).join('')}
+   <hr>${(f.cuentas||[]).map(r=>`<div class="row"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}
+   <div class="row"><b>Total</b><b>${esc(f.total)}</b></div>${f.totalCup?`<div class="row"><span>En CUP</span><span>${esc(f.totalCup)}</span></div>`:''}
+   ${f.pagado?`<div class="row"><span>Pagado</span><span>${esc(f.pagado)}</span></div>`:''}<div class="row"><span>Por pagar</span><b>${esc(f.resta)}</b></div>${f.tasa?`<small>${esc(f.tasa)}</small>`:''}</div>`:'';
+  app.innerHTML=`<h2>${esc(c.nombre)}</h2>
+  <div class="card"><b>${p.cancelado?'Pedido cancelado':esc(STEPS[p.paso]||STEPS[0])}</b>${p.rastreo?`<small>Rastreo: ${esc(p.rastreo)}</small>`:''}${p.detalle?`<small>${esc(p.detalle)}</small>`:''}${p.demora?`<small>${esc(p.demora)}</small>`:''}
+  ${p.cancelado?'':`<ol class="steps" style="margin-top:12px">${STEPS.map((t,i)=>`<li class="${i<=p.paso?'done':''} ${i===p.paso?'now':''}">${t}</li>`).join('')}</ol>`}</div>
+  ${box(p.factura,'Factura del pedido')}${box(p.envio,'Factura de envío')}
+  <a class="btn" href="#cliente-${esc(id)}">Volver al cliente</a>`;
+ };
+ app.innerHTML='<p class="muted center">Cargando…</p>';
+ if(fichas[id])draw(fichas[id]);
+ loadFicha(id).then(draw).catch(e=>{if(!fichas[id])app.innerHTML=`<div class="card">${esc(e.message)}</div><a class="btn" href="#cliente-${esc(id)}">Volver</a>`});
+}
 function clientView(id){
  const c=clients.find(x=>x.id===id);
  if(!c){app.innerHTML='<div class="card">No encontré ese cliente.</div><a class="btn" href="#clientes">Volver</a>';return}
@@ -245,12 +282,15 @@ function clientView(id){
  app.innerHTML=`<h2>${esc(c.nombre)}</h2>
  ${pin?pinCard(c,pin):''}
  <div class="card"><small>Teléfono</small><b>${esc(c.telefono)}</b><small style="margin-top:6px">Provincia</small><b>${esc(c.provincia||'—')}</b><small style="margin-top:6px">Dirección</small><b>${esc(c.direccion||'—')}</b>${c.correo?`<small style="margin-top:6px">Correo</small><b>${esc(c.correo)}</b>`:''}<small style="margin-top:6px">PIN</small><b>${c.pinPropio?'Lo cambió el propio cliente':'El que tú le diste'}</b></div>
+ <div id="fx"></div>
  <a class="btn pri" href="#pedido-${esc(id)}">Hacer un pedido para este cliente</a>
  <a class="btn" href="#editar-${esc(id)}">Editar datos</a>
  <button id="np">Generar un PIN nuevo</button>
  <a class="btn" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,'Hola '+c.nombre.split(' ')[0]+','))}">Escribirle por WhatsApp</a>
  ${mine.length?`<h3>Sus solicitudes</h3>${mine.map(s=>{const [t,k]=ETAPA[s.etapa]||[s.etapa,''];return `<a class="card" href="#sol-${esc(s.id)}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${s.articulos.length} artículo${s.articulos.length>1?'s':''}</b><small>${fdate(s.fecha)}</small></div><span class="chip ${k}">${t}</span></div></a>`}).join('')}`:''}
  <button id="bc" class="bad">Borrar cliente</button><a class="btn" href="#clientes">Volver</a>`;
+ if(fichas[id])$('#fx').innerHTML=fichaHtml(id,fichas[id]);
+ loadFicha(id).then(d=>{if($('#fx')&&location.hash==='#cliente-'+id)$('#fx').innerHTML=fichaHtml(id,d)}).catch(()=>{});
  $('#np').onclick=async()=>{
   if(!$('#np').dataset.s){$('#np').dataset.s=1;$('#np').textContent='¿Seguro? Su PIN anterior dejará de servir';setTimeout(()=>{if($('#np')){delete $('#np').dataset.s;$('#np').textContent='Generar un PIN nuevo'}},3500);return}
   try{const d=await api('/api/sucursal/cliente/pin',{id});shown={id,pin:d.pin};clientView(id)}catch(e){say(e.message)}
@@ -404,13 +444,14 @@ function show(){
  $('#top').hidden=false;$('#tabs').hidden=false;skin();
  const h=location.hash.slice(1)||'solicitudes';
  const [k,id]=[h.split('-')[0],h.slice(h.indexOf('-')+1)];
- tab=['clientes','cliente','nuevo','editar','pedido'].includes(k)?'clientes':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
+ tab=['clientes','cliente','nuevo','editar','pedido','fac'].includes(k)?'clientes':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  const n=pending().length;$('#nb').hidden=!n;$('#nb').textContent=n;
  const nu=h==='avisos'?0:unseen().length;$('#na').hidden=!nu;$('#na').textContent=nu;
  if(h==='clientes')clientsView();
  else if(h==='nuevo-cliente')clientForm(null);
  else if(k==='cliente')clientView(id);
+ else if(k==='fac')invoiceView(id);
  else if(k==='editar')clientForm(clients.find(x=>x.id===id)||null);
  else if(k==='pedido')orderForm(id);
  else if(h==='cuenta')accountView();
