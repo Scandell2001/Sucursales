@@ -105,7 +105,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v49';
+const APP_VER='v50';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -473,11 +473,32 @@ async function drawFactura(x){
  g.fillStyle=col;g.fillRect(0,H-14,W,14);
  return cv;
 }
+/* pedir al dueño que anule una factura de pedido (ella no puede borrarla: la hace el dueño) */
+async function petirAnular(x){
+ const box=$('#shxb'),btn=$('#shx');if(!box||!btn)return;
+ let lista=[];try{lista=(await api('/api/sucursal/peticiones',{})).peticiones||[]}catch(e){}
+ if(!$('#shxb'))return;
+ const mias=lista.filter(p=>p.numero===x.f.numero),ult=mias[0];
+ if(ult&&ult.estado==='pendiente'){btn.hidden=true;box.innerHTML=`<div class="card"><b>Ya se lo pediste al dueño</b><small>${esc(fdate(ult.fecha))} · "${esc(ult.motivo)}". Te avisará aquí en Avisos.</small></div>`;return}
+ if(ult&&ult.estado==='rechazada')box.innerHTML=`<div class="card"><b>El dueño no la anuló</b><small>${esc(ult.resp||'Sin comentario.')}</small></div>`;
+ btn.onclick=()=>{
+  btn.hidden=true;
+  box.innerHTML=`<div class="card"><label for="shm">¿Por qué quieres anularla?</label><textarea id="shm" rows="3" maxlength="200" placeholder="Ej.: el cliente se arrepintió"></textarea><button class="pri" id="shs">Enviar petición al dueño</button><button id="shc">Cancelar</button></div>`;
+  $('#shc').onclick=()=>{box.innerHTML='';btn.hidden=false};
+  $('#shs').onclick=async()=>{
+   const m=$('#shm').value.trim();if(!m){say('Escribe el motivo.');return}
+   $('#shs').disabled=true;
+   try{await api('/api/sucursal/peticion',{numero:x.f.numero,cliente:x.nombre||'',motivo:m});say('Petición enviada al dueño.');box.innerHTML='<div class="card"><b>Petición enviada</b><small>El dueño la revisará y te responderá en Avisos.</small></div>'}
+   catch(err){say(err.message);$('#shs').disabled=false}
+  };
+ };
+}
 async function sheetView(i){
  const x=facts[i];
  if(!x){location.hash='#facturas';return}
  app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p><div id="sh"><p class="muted center">Preparando factura…</p></div>
- <a class="btn pri" id="shp" href="#fac-${esc(x.cliente)}.${encodeURIComponent(x.f.numero)}">${x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado?'Registrar un pago':'Ver pagos y detalle'}</a><button id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button><a class="btn" href="#facturas">Volver a facturas</a>`;
+ <a class="btn pri" id="shp" href="#fac-${esc(x.cliente)}.${encodeURIComponent(x.f.numero)}">${x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado?'Registrar un pago':'Ver pagos y detalle'}</a><button id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button>${x.tipo==='envio'?'':'<button id="shx">Pedir al dueño que la anule</button><div id="shxb"></div>'}<a class="btn" href="#facturas">Volver a facturas</a>`;
+ if(x.tipo!=='envio')petirAnular(x);
  let cv;try{cv=await drawFactura(x)}catch(e){$('#sh').innerHTML='<div class="card">No se pudo dibujar la factura.</div>';return}
  if(location.hash!=='#factura-'+i)return;
  cv.style.cssText='width:100%;height:auto;border-radius:14px;border:1px solid #e7e3ea';$('#sh').innerHTML='';$('#sh').appendChild(cv);
@@ -694,6 +715,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-13-peticion',fecha:'2026-12-13T21:00:00Z',titulo:'Novedad: pedir que se anule una factura',texto:'En una factura de pedido ahora aparece "Pedir al dueño que la anule". Escribes el motivo y el dueño te responde aquí en Avisos.'},
  {id:'app-2026-12-13-panel',fecha:'2026-12-13T20:00:00Z',titulo:'Novedad: el icono de tu panel con tu logo',texto:'Ahora esta app también se puede instalar con tu logo y tu nombre en la pantalla de inicio. Abre la app con tu cuenta, borra el icono viejo y vuelve a instalarla desde el menú de Chrome con "Instalar app".'},
  {id:'app-2026-12-13-pulido',fecha:'2026-12-13T19:00:00Z',titulo:'Novedad: la app quedó más pulida',texto:'Revisamos toda la app. Las fechas de solicitudes y facturas ahora salen en tu hora y siempre como día/mes/año, el contador de avisos nuevos se lee mejor, las casillas de texto tienen límites claros y la app aguanta mejor cuando algo llega incompleto. Si ves algo raro, avísale al dueño.'},
  {id:'app-2026-12-13-icono',fecha:'2026-12-13T17:00:00Z',titulo:'Novedad: tus clientes instalan la app con tu logo',texto:'Ahora la app de tus clientes se instala con el nombre y el logo de tu sucursal (ya no con la "S"). Para eso, ellos deben abrirla desde tu enlace nuevo: lo ves en Mi cuenta > Enlace para mis clientes y también va incluido en el mensaje de acceso por WhatsApp. Si un cliente ya la tenía instalada, que borre el icono viejo y la instale otra vez desde ese enlace.'},
