@@ -65,7 +65,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-
 nav a{color:#cfc9cd;text-decoration:none;text-align:center;font-size:11px;padding:7px 2px;border-radius:12px;position:relative}
 nav a b{display:block;font-size:20px;line-height:1.1}
 nav a.on{color:#fff;background:#2a2730}
-nav a i{position:absolute;top:2px;left:calc(50% + 8px);font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;background:var(--pk);color:#fff;display:grid;place-items:center;padding:0 5px}
+nav a i{position:absolute;top:2px;left:calc(50% + 8px);font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;background:var(--pk-d);color:#fff;display:grid;place-items:center;padding:0 5px}
 #msg{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:9;background:#111;color:#fff;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3);pointer-events:none}
 #lock{position:fixed;inset:0;z-index:20;background:linear-gradient(180deg,var(--bg1),var(--bg2));display:grid;place-items:center;padding:24px}.lbox{width:100%;max-width:340px;text-align:center}.lbox .big{width:72px;height:72px;margin:0 auto 10px;border-radius:20px;background:var(--pk);display:grid;place-items:center;color:#fff;font:700 40px Georgia,serif}.lbox input{text-align:center;letter-spacing:6px;margin:10px 0}.lbox button{margin-top:8px}
 body.locked main,body.locked header,body.locked nav{visibility:hidden}
@@ -105,14 +105,28 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v47';
+const APP_VER='v49';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
+/* icono instalable con el logo de la sucursal: el servidor da un manifest propio del panel */
+async function panelBrand(){
+ try{
+  const id=(me&&me.id)||read('suc-id');if(!id||!base)return;
+  const r=await fetch(`${base}/api/marca/${encodeURIComponent(id)}`,{cache:'no-store'}),d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.icono)return;
+  write('suc-id',id);
+  const mf=document.querySelector('link[rel=manifest]'),app=location.origin+location.pathname.replace(/index\.html$/,'');
+  const href=`${base}/api/marca/${encodeURIComponent(id)}/panel.webmanifest?app=${encodeURIComponent(app)}&v=${encodeURIComponent(d.v||'')}`;
+  if(mf&&mf.getAttribute('href')!==href)mf.setAttribute('href',href);
+  let at=document.querySelector('link[rel=apple-touch-icon]');if(!at){at=document.createElement('link');at.rel='apple-touch-icon';document.head.appendChild(at)}
+  at.href=`${base}/api/marca/${encodeURIComponent(id)}/icono.png?v=${encodeURIComponent(d.v||'')}`;
+ }catch(e){}
+}
 let token=read('suc-ficha'),me=read('suc-yo'),shop=read('suc-tienda')||{},sols=read('suc-sols')||[],clients=read('suc-clientes')||[],avisos=read('suc-avisos')||[];
 let tab='solicitudes',seg='bandeja',busy=false,offline=false,shown=null,form=null,search='';
-const fdate=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'';
+const fdate=s=>{if(!s)return'';s=String(s);if(s.length>10&&/T\d\d:\d\d/.test(s)&&/(Z|[+-]\d\d:?\d\d)$/.test(s)){const d=new Date(s);if(!isNaN(d))return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()}return s.slice(0,10).split('-').reverse().join('/')};
 let timer;
 function say(m){const e=$('#msg');e.textContent=m;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,4500)}
 async function api(path,body,method){
@@ -155,7 +169,7 @@ const PREF0={tema:'claro',c:'',t:1,f:'',b:false,i:false,fondo:'suave',ts:0};
 const prefs=()=>Object.assign({},PREF0,read('suc-prefs')||{});
 const baseColor=()=>hexOk(me&&me.marca&&me.marca.color)?me.marca.color:'#d6336c';
 const color=()=>hexOk(prefs().c)?prefs().c:baseColor();
-const TAMS=[['Pequeña',.92],['Normal',1],['Grande',1.12],['Muy grande',1.25]];
+const TAMS=[['Pequeña',.92],['Normal',1],['Grande',1.12],['Enorme',1.25]];
 let pushT;
 function savePrefs(ch){write('suc-prefs',Object.assign(prefs(),ch,{ts:Date.now()}));applyStyle();clearTimeout(pushT);pushT=setTimeout(pushPrefs,1200)}
 async function pushPrefs(){if(!token)return;try{await api('/api/sucursal/prefs',{prefs:prefs()})}catch(e){}}
@@ -175,8 +189,8 @@ async function refresh(loud){
  if(!token||busy)return;busy=true;
  try{
   const [y,s,c,av]=await Promise.all([api('/api/sucursal/yo'),api('/api/sucursal/solicitudes'),api('/api/sucursal/clientes'),api('/api/sucursal/avisos').catch(()=>({avisos:avisos}))]);
-  me=y.sucursal;shop=y.tienda;sols=s.solicitudes;clients=c.clientes;avisos=av.avisos||[];offline=false;write('suc-avisos',avisos);syncPrefs(y.prefs);
-  write('suc-yo',me);write('suc-tienda',shop);write('suc-sols',sols);write('suc-clientes',clients);
+  me=y.sucursal;shop=y.tienda||{};sols=s.solicitudes||[];clients=c.clientes||[];avisos=av.avisos||[];offline=false;write('suc-avisos',avisos);syncPrefs(y.prefs);
+  write('suc-yo',me);panelBrand();write('suc-tienda',shop);write('suc-sols',sols);write('suc-clientes',clients);
   if(loud)say('Todo al día.');
  }catch(e){
   if(e.status===401){logout();say(e.message);busy=false;return}
@@ -247,7 +261,7 @@ function solView(id){
  const s=sols.find(x=>x.id===id);
  if(!s){app.innerHTML='<div class="card">No encontré esa solicitud.</div><a class="btn" href="#solicitudes">Volver</a>';return}
  const [t,c]=ETAPA[s.etapa]||[s.etapa,''];
- const arts=s.articulos.map((a,i)=>{const u=safeUrl(a.enlace);return `<div class="card art"><h4>${esc(a.nombre||'Artículo '+(i+1))} · ${esc(a.tienda==='Otra'&&a.otra?a.otra:(a.tienda||''))} · x${a.cantidad}</h4>
+ const arts=(s.articulos||[]).map((a,i)=>{const u=safeUrl(a.enlace);return `<div class="card art"><h4>${esc(a.nombre||'Artículo '+(i+1))} · ${esc(a.tienda==='Otra'&&a.otra?a.otra:(a.tienda||''))} · x${a.cantidad}</h4>
   ${a.enlace?`<small style="overflow-wrap:anywhere">${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(a.enlace.slice(0,80))}</a>`:esc(a.enlace)}</small>`:''}
   ${a.detalle?`<p style="margin:6px 0 0">${esc(a.detalle)}</p>`:''}
   ${a.foto&&a.foto.startsWith('data:image/jpeg;base64,')?`<img class="thumb" src="${a.foto}" alt="Foto del artículo ${i+1}">`:a.foto?'<small>Con foto</small>':''}</div>`}).join('');
@@ -288,12 +302,12 @@ function pinCard(c,pin){
  <a class="btn pri" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,accessText(c,pin)))}">Enviar acceso por WhatsApp</a></div>`;
 }
 function clientForm(c){
- const p0=c?c.provincia:(me&&me.provincias[0])||'';
+ const p0=c?c.provincia:((me&&me.provincias)||[])[0]||'';
  app.innerHTML=`<h2>${c?'Editar cliente':'Nuevo cliente'}</h2><form id="fc">
- <label for="nm">Nombre</label><input id="nm" value="${esc(c?c.nombre:'')}" autocomplete="off">
- <label for="tl">Teléfono</label><input id="tl" inputmode="tel" value="${esc(c?c.telefono:'')}" autocomplete="off">
- <label for="dr">Dirección</label><input id="dr" value="${esc(c?c.direccion:'')}" autocomplete="off" placeholder="Calle, número, municipio">
- <label for="cr">Correo (opcional)</label><input id="cr" type="email" inputmode="email" value="${esc(c?c.correo:'')}" autocomplete="off">
+ <label for="nm">Nombre</label><input id="nm" maxlength="80" value="${esc(c?c.nombre:'')}" autocomplete="off">
+ <label for="tl">Teléfono</label><input id="tl" maxlength="20" inputmode="tel" value="${esc(c?c.telefono:'')}" autocomplete="off">
+ <label for="dr">Dirección</label><input id="dr" maxlength="200" value="${esc(c?c.direccion:'')}" autocomplete="off" placeholder="Calle, número, municipio">
+ <label for="cr">Correo (opcional)</label><input id="cr" type="email" maxlength="80" inputmode="email" value="${esc(c?c.correo:'')}" autocomplete="off">
  <label for="pv">Provincia</label><select id="pv">${PROVS.map(p=>`<option ${p===p0?'selected':''}>${p}</option>`).join('')}</select>
  <button class="pri" id="ok" type="submit">${c?'Guardar':'Crear cliente y generar PIN'}</button></form><a class="btn" href="${c?'#cliente-'+esc(c.id):'#clientes'}">Cancelar</a>`;
  $('#fc').onsubmit=async e=>{
@@ -315,7 +329,7 @@ function fichaHtml(id,d){
  const reg=(d.regalos||[]).length;
  return `<div class="card"><div class="two"><div><small>Compras</small><b>${d.compras||0}</b></div><div><small>Regalos</small><b>${reg}</b></div>
  <div><small>Fondo</small><b>${esc((d.fondo||{}).texto||'0.00 USD')}</b></div><div><small>Por pagar</small><b>${esc(d.debe||'0.00 USD')}</b></div></div>${d.vip?'<small style="margin-top:8px">Cliente VIP</small>':''}</div>
- ${live.length?`<h3>Sus pedidos</h3>${live.map(([p,n])=>{const f=p.factura||p.envio;return `<a class="card" href="#fac-${esc(id)}.${n}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${p.cancelado?'Cancelado':p.factura?esc(STEPS[p.paso]||STEPS[0]):'Envío'}</b><small>${p.factura?'Pedido':'Envío'} ${esc(f.numero)} · ${esc(f.fecha)}</small>${p.factura?efx(n):''}</div><div style="text-align:right"><b>${esc(f.total)}</b>${f.resta&&f.resta!=='0.00 USD'?`<small>Debe ${esc(f.resta)}</small>`:'<small>Pagado</small>'}</div></div></a>`}).join('')}`:'<p class="muted">Todavía no tiene pedidos aprobados.</p>'}`;
+ ${live.length?`<h3>Sus pedidos</h3>${live.map(([p,n])=>{const f=p.factura||p.envio;return `<a class="card" href="#fac-${esc(id)}.${n}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${p.cancelado?'Cancelado':p.factura?esc(STEPS[p.paso]||STEPS[0]):'Envío'}</b><small>${p.factura?'Pedido':'Envío'} ${esc(f.numero)} · ${esc(fdate(f.fecha))}</small>${p.factura?efx(n):''}</div><div style="text-align:right"><b>${esc(f.total)}</b>${f.resta&&f.resta!=='0.00 USD'?`<small>Debe ${esc(f.resta)}</small>`:'<small>Pagado</small>'}</div></div></a>`}).join('')}`:'<p class="muted">Todavía no tiene pedidos aprobados.</p>'}`;
 }
 const METODOS=['Zelle','PayPal','Efectivo USD','Efectivo CUP','Transferencia CUP'];
 const usdT=c=>(c/100).toFixed(2)+' USD',cupT=n=>Math.round(n).toLocaleString('en-US')+' CUP';
@@ -404,12 +418,12 @@ async function envioForm(id){
 }
 /* ---------- facturas de la sucursal: lista y factura dibujada con su marca ---------- */
 let facts=read('suc-facturas')||[],fq='',ftipo='todas';
-async function loadFacts(){const d=await api('/api/sucursal/facturas');facts=d.facturas;write('suc-facturas',facts);return facts}
+async function loadFacts(){const d=await api('/api/sucursal/facturas');facts=(d.facturas||[]).filter(x=>x&&x.f);write('suc-facturas',facts);return facts}
 function invoicesView(){
  const draw=()=>{
   const q=fq.trim().toLowerCase();
   const l=facts.map((x,i)=>({x,i})).filter(({x})=>(ftipo==='todas'||(ftipo==='pagar'?x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado:x.tipo===ftipo))&&(!q||(x.nombre+' '+x.f.numero).toLowerCase().includes(q)));
-  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(x.f.fecha)}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':esc(x.f.estado||'')}</small></div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
+  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':esc(x.f.estado||'')}</small></div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
  };
  app.innerHTML=`<h2>Facturas</h2><p class="muted">Todas las facturas de tus clientes. Ábrelas para enviarlas por WhatsApp o guardarlas.</p>
  <input id="fq" type="search" placeholder="Buscar cliente o número" value="${esc(fq)}">
@@ -434,7 +448,7 @@ async function drawFactura(x){
  if(logo){const k=Math.min(130/logo.width,130/logo.height);const w=logo.width*k,h=logo.height*k;g.fillStyle='#fff';g.beginPath();g.roundRect(48,38,w+24,h+24,22);g.fill();g.drawImage(logo,60,50,w,h);tx=60+w+44}
  g.fillStyle='#fff';g.textBaseline='alphabetic';g.font=`700 52px ${F}`;g.fillText(me.nombre||'',tx,100);
  g.font=`400 28px ${F}`;g.globalAlpha=.92;g.fillText([me.telefono,(me.marca&&me.marca.lema)||''].filter(Boolean).join('  ·  '),tx,146);g.globalAlpha=1;
- g.font=`700 30px ${F}`;g.textAlign='right';g.fillText((x.tipo==='envio'?'FACTURA DE ENVÍO ':'FACTURA DE PEDIDO ')+f.numero,W-60,100);g.font=`400 26px ${F}`;g.fillText(f.fecha+(f.estado?'  ·  '+f.estado:''),W-60,146);g.textAlign='left';
+ g.font=`700 30px ${F}`;g.textAlign='right';g.fillText((x.tipo==='envio'?'FACTURA DE ENVÍO ':'FACTURA DE PEDIDO ')+f.numero,W-60,100);g.font=`400 26px ${F}`;g.fillText(fdate(f.fecha)+(f.estado?'  ·  '+f.estado:''),W-60,146);g.textAlign='left';
  let y=270;
  g.fillStyle='#8a8790';g.font=`600 24px ${F}`;g.fillText('CLIENTE',60,y);g.fillStyle='#1b1a1f';g.font=`700 40px ${F}`;g.fillText(x.nombre||'Cliente',60,y+48);
  y+=110;g.strokeStyle='#e7e3ea';g.lineWidth=2;g.beginPath();g.moveTo(60,y);g.lineTo(W-60,y);g.stroke();y+=56;
@@ -482,7 +496,7 @@ function invoiceView(ref){
  const draw=d=>{
   const lista=d.pedidos||[],p=/^\d+$/.test(n)?lista[+n]:lista.find(q=>(q.factura&&q.factura.numero===n)||(q.envio&&q.envio.numero===n));
   if(!c||!p){app.innerHTML='<div class="card">No encontré ese pedido.</div><a class="btn" href="#clientes">Volver</a>';return}
-  const box=(f,t)=>f?`<div class="card"><h4 style="margin:0 0 6px">${t} ${esc(f.numero)}${f.anulada?' (anulada)':''}</h4><small>${esc(f.fecha)} · ${esc(f.estado||'')}</small>
+  const box=(f,t)=>f?`<div class="card"><h4 style="margin:0 0 6px">${t} ${esc(f.numero)}${f.anulada?' (anulada)':''}</h4><small>${esc(fdate(f.fecha))} · ${esc(f.estado||'')}</small>
    ${(f.lineas||[]).map(l=>`<div class="row" style="margin-top:8px"><div>${esc(l.texto)}${l.detalle?`<small>${esc(l.detalle)}</small>`:''}</div><b>${esc(l.importe)}</b></div>`).join('')}
    <hr>${(f.cuentas||[]).map(r=>`<div class="row"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}
    <div class="row"><b>Total</b><b>${esc(f.total)}</b></div>${f.totalCup?`<div class="row"><span>En CUP</span><span>${esc(f.totalCup)}</span></div>`:''}
@@ -512,7 +526,7 @@ function clientView(id){
  <a class="btn" href="#pedido-${esc(id)}">Hacer un pedido para este cliente</a>
  <a class="btn" href="#editar-${esc(id)}">Editar datos</a>
  <button id="np">Generar un PIN nuevo</button>
- <a class="btn" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,'Hola '+c.nombre.split(' ')[0]+','))}">Escribirle por WhatsApp</a>
+ <a class="btn" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,'Hola '+String(c.nombre||'').split(' ')[0]+','))}">Escribirle por WhatsApp</a>
  ${mine.length?`<h3>Sus solicitudes</h3>${mine.map(s=>{const [t,k]=ETAPA[s.etapa]||[s.etapa,''];return `<a class="card" href="#sol-${esc(s.id)}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${s.articulos.length} artículo${s.articulos.length>1?'s':''}</b><small>${fdate(s.fecha)}</small></div><span class="chip ${k}">${t}</span></div></a>`}).join('')}`:''}
  <button id="bc" class="bad">Borrar cliente</button><a class="btn" href="#clientes">Volver</a>`;
  if(fichas[id])$('#fx').innerHTML=fichaHtml(id,fichas[id]);
@@ -556,9 +570,9 @@ function orderForm(id){
  app.innerHTML=`<h2>Pedido para ${esc(c.nombre)}</h2><p class="muted">Se envía directo al dueño, sin pasar por tu bandeja.</p>
  ${arts.map((a,i)=>`<div class="card art"><h4>Artículo ${i+1}</h4>${arts.length>1?`<button class="rm" data-rm="${i}">Quitar</button>`:''}
  <label for="nm${i}">Nombre del artículo</label><input id="nm${i}" data-f="nombre" data-i="${i}" maxlength="120" autocomplete="off" value="${esc(a.nombre)}">
- <label for="en${i}">Enlace del artículo</label><input id="en${i}" data-f="enlace" data-i="${i}" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="https://" value="${esc(a.enlace)}">
+ <label for="en${i}">Enlace del artículo</label><input id="en${i}" data-f="enlace" data-i="${i}" maxlength="600" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="https://" value="${esc(a.enlace)}">
  <div class="two"><div><label for="ti${i}">Tienda</label><select id="ti${i}" data-f="tienda" data-i="${i}">${STORES.map(t=>`<option ${t===a.tienda?'selected':''}>${t}</option>`).join('')}</select></div>
- <div><label for="ca${i}">Cantidad</label><input id="ca${i}" data-f="cantidad" data-i="${i}" inputmode="numeric" value="${esc(a.cantidad)}"></div></div>
+ <div><label for="ca${i}">Cantidad</label><input id="ca${i}" data-f="cantidad" data-i="${i}" maxlength="4" inputmode="numeric" value="${esc(a.cantidad)}"></div></div>
  <div id="ot${i}" ${a.tienda==='Otra'?'':'hidden'}><label for="on${i}">Nombre de la tienda (opcional)</label><input id="on${i}" data-f="otra" data-i="${i}" maxlength="30" autocomplete="off" placeholder="Ej.: DokiDoki" value="${esc(a.otra||'')}"></div>
  <label>¿El artículo tiene especificaciones? <small>(talla, color, modelo…)</small></label>
  <div class="seg" role="group" aria-label="¿Tiene especificaciones?"><button data-sq="${i}:si" class="${a.spq==='si'?'on':''}" aria-pressed="${a.spq==='si'}">Sí</button><button data-sq="${i}:no" class="${a.spq==='no'?'on':''}" aria-pressed="${a.spq==='no'}">No</button></div>
@@ -601,7 +615,7 @@ function orderForm(id){
 let accOpen=['cta'];
 function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
- <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc(me.provincias.join(', ')||'ninguna todavía')}</small></div>
+ <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc((me.provincias||[]).join(', ')||'ninguna todavía')}</small></div>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
  ${clientLink()?`<div class="card"><b>Enlace para mis clientes</b><small>Mándalo a tus clientes. Al abrirlo e instalar la app, saldrá con tu nombre y tu logo.</small><input id="clk" readonly value="${esc(clientLink())}" style="margin:8px 0"><button id="clc">Copiar enlace</button></div>`:''}
  <details class="acc" data-ac="cta"${accOpen.includes('cta')?' open':''}><summary>Mi cuenta con el dueño</summary><div class="card" id="ctn"><small>Cargando…</small></div>
@@ -630,7 +644,7 @@ function accountView(){
   <small style="margin-top:8px">Tus tarifas: aéreo cobras ${u(d.tarifas.air.cliente)}/lb y debes ${u(d.tarifas.air.deuda)}/lb; marítimo cobras ${u(d.tarifas.sea.cliente)}/lb y debes ${u(d.tarifas.sea.deuda)}/lb.</small>`;
   $('#rml').innerHTML=(d.remesas||[]).length?`<h4 style="margin:14px 0 6px">Mis remesas</h4>${d.remesas.slice(0,12).map(r=>`<div class="card"><div class="row"><div><b>${esc(r.metodo)}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}${r.motivo?`<small>${esc(r.motivo)}</small>`:''}</div><div style="text-align:right"><b>${esc(mt(r))}</b><small>${esc(r.estado)}</small></div></div>${r.estado==='pendiente'?`<button data-ra="${esc(r.id)}" style="margin-top:8px">Cancelar esta remesa</button>`:''}</div>`).join('')}`:'';
   app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{try{await api('/api/sucursal/remesa/anular',{id:b.dataset.ra});say('Remesa cancelada.');pintaCta(await loadCuenta())}catch(err){say(err.message)}});
-  const r=d.reglas,sw=(k,v)=>`<label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="${k}" ${v?'checked':''} style="width:auto"> Cobrar este cargo a mi cliente</label>`;
+  const r=d.reglas,sw=(k,v)=>`<label style="display:flex;gap:10px;align-items:center;margin-top:4px;padding:8px 0;font-size:14px"><input type="checkbox" id="${k}" ${v?'checked':''} style="width:22px;height:22px;flex:none;margin:0"> Cobrar este cargo a mi cliente</label>`;
   $('#crg').innerHTML=`<small>Lo que te cuesta cambiar lo que cobras por Zelle o PayPal. Zelle y PayPal no llevan cargo.</small>
   <label for="cg1">Efectivo USD: cargo (%)</label><input id="cg1" inputmode="decimal" value="${esc(String(r.usd_efectivo.pct))}">${sw('cg1c',r.usd_efectivo.cobrar)}
   <label for="cg2">Efectivo CUP: tasa a la que compras el Zelle (CUP por 1 USD)</label><input id="cg2" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 410'))}" value="${r.cup_efectivo.tasa||''}">${sw('cg2c',r.cup_efectivo.cobrar)}
@@ -680,6 +694,8 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-13-panel',fecha:'2026-12-13T20:00:00Z',titulo:'Novedad: el icono de tu panel con tu logo',texto:'Ahora esta app también se puede instalar con tu logo y tu nombre en la pantalla de inicio. Abre la app con tu cuenta, borra el icono viejo y vuelve a instalarla desde el menú de Chrome con "Instalar app".'},
+ {id:'app-2026-12-13-pulido',fecha:'2026-12-13T19:00:00Z',titulo:'Novedad: la app quedó más pulida',texto:'Revisamos toda la app. Las fechas de solicitudes y facturas ahora salen en tu hora y siempre como día/mes/año, el contador de avisos nuevos se lee mejor, las casillas de texto tienen límites claros y la app aguanta mejor cuando algo llega incompleto. Si ves algo raro, avísale al dueño.'},
  {id:'app-2026-12-13-icono',fecha:'2026-12-13T17:00:00Z',titulo:'Novedad: tus clientes instalan la app con tu logo',texto:'Ahora la app de tus clientes se instala con el nombre y el logo de tu sucursal (ya no con la "S"). Para eso, ellos deben abrirla desde tu enlace nuevo: lo ves en Mi cuenta > Enlace para mis clientes y también va incluido en el mensaje de acceso por WhatsApp. Si un cliente ya la tenía instalada, que borre el icono viejo y la instale otra vez desde ese enlace.'},
  {id:'app-2026-12-13-specs',fecha:'2026-12-13T14:00:00Z',titulo:'Novedad: pregunta de especificaciones en los pedidos',texto:'Al hacer un pedido para un cliente, cada artículo pregunta si tiene especificaciones (talla, color, modelo…). Así no se nos pasa ningún detalle y el dueño no tiene que volver a preguntarte.'},
  {id:'app-2026-12-12-cuenta',fecha:'2026-12-12T23:00:00Z',titulo:'Novedad: tu pestaña Cuenta, más ordenada',texto:'Ahora Cuenta tiene secciones que se abren y se cierran: tu cuenta con el dueño, cargos y tasa de cambio, y personalización y seguridad. Así hay menos que deslizar.'},
