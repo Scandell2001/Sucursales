@@ -96,7 +96,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v34';
+const APP_VER='v35';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
@@ -255,23 +255,56 @@ function fichaHtml(id,d){
  <div><small>Fondo</small><b>${esc((d.fondo||{}).texto||'0.00 USD')}</b></div><div><small>Por pagar</small><b>${esc(d.debe||'0.00 USD')}</b></div></div>${d.vip?'<small style="margin-top:8px">Cliente VIP</small>':''}</div>
  ${live.length?`<h3>Sus pedidos</h3>${live.map(([p,n])=>{const f=p.factura||p.envio;return `<a class="card" href="#fac-${esc(id)}.${n}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${p.cancelado?'Cancelado':p.factura?esc(STEPS[p.paso]||STEPS[0]):'Envío'}</b><small>${p.factura?'Pedido':'Envío'} ${esc(f.numero)} · ${esc(f.fecha)}</small>${p.factura?efx(n):''}</div><div style="text-align:right"><b>${esc(f.total)}</b>${f.resta&&f.resta!=='0.00 USD'?`<small>Debe ${esc(f.resta)}</small>`:'<small>Pagado</small>'}</div></div></a>`}).join('')}`:'<p class="muted">Todavía no tiene pedidos aprobados.</p>'}`;
 }
-const METODOS=['Efectivo USD','Zelle','PayPal','Efectivo CUP','Transferencia CUP'];
+const METODOS=['Zelle','PayPal','Efectivo USD','Efectivo CUP','Transferencia CUP'];
+const usdT=c=>(c/100).toFixed(2)+' USD',cupT=n=>Math.round(n).toLocaleString('en-US')+' CUP';
+const cents=t=>Math.round((parseFloat(String(t||'0').replace(/[^0-9.\-]/g,''))||0)*100);
+/* lo mismo que calcula el servidor: cuánto entrega el cliente y cuánto cuesta cambiarlo */
+function calcPagoUI(cu,m,ap){
+ const K={'Efectivo USD':'usd_efectivo','Efectivo CUP':'cup_efectivo','Transferencia CUP':'cup_transf'}[m];
+ if(!K)return {txt:usdT(ap),cargo:'',absorbe:0};
+ const r=cu.reglas[K];
+ if(K==='usd_efectivo'){const f=1+r.pct/100,dar=r.cobrar?Math.round(ap*f):ap,neto=Math.min(ap,Math.round(dar/f));return {txt:usdT(dar),cargo:dar>ap?'Incluye '+usdT(dar-ap)+' de cargo por cambio ('+r.pct+' %).':'',absorbe:ap-neto>1?ap-neto:0}}
+ const ref=cu.tasa||0,compra=r.tasa||ref;
+ if(!compra)return {txt:'Falta tu tasa de cambio (en Cuenta).',cargo:'',absorbe:0,err:1};
+ const base=ref||compra,dar=Math.round(ap/100*(r.cobrar?compra:base)),neto=Math.min(ap,Math.round(dar/compra*100)),ab=ap-neto;
+ return {txt:cupT(dar),cargo:r.cobrar&&compra>base?'Incluye '+cupT(ap/100*(compra-base))+' de diferencia de cambio.':'',absorbe:ab>1?ab:0};
+}
+const payBox=(titulo,resta,id)=>`<div class="card"><h4 style="margin:0 0 6px">${titulo}</h4>
+ <label for="pm${id}">Forma de pago</label><select id="pm${id}">${METODOS.map(m=>`<option>${m}</option>`).join('')}</select>
+ <label for="pk${id}">Cuánto de la factura se paga (USD)</label><input id="pk${id}" inputmode="decimal" value="${esc((cents(resta)/100).toFixed(2))}">
+ <div class="card" id="pv${id}" style="margin:10px 0 0"></div><button class="pri" id="pg${id}">Guardar pago</button></div>`;
+function wirePayBox(id,resta,send){
+ const prev=()=>{
+  const ap=Math.round((parseFloat(String($('#pk'+id).value).replace(',','.'))||0)*100),m=$('#pm'+id).value;
+  if(!cuenta){$('#pv'+id).innerHTML='<small>Cargando tus cargos…</small>';return}
+  const c=calcPagoUI(cuenta,m,ap);
+  $('#pv'+id).innerHTML=`<small>El cliente te entrega</small><b>${esc(c.txt)}</b>${c.cargo?`<small>${esc(c.cargo)}</small>`:''}${c.absorbe?`<small style="color:#b3261e">Tú absorbes ${usdT(c.absorbe)} por el cambio.</small>`:''}`;
+ };
+ loadCuenta().then(prev).catch(()=>{});prev();
+ $('#pm'+id).onchange=prev;$('#pk'+id).oninput=prev;
+ $('#pg'+id).onclick=async()=>{try{$('#pg'+id).disabled=true;await send($('#pm'+id).value,$('#pk'+id).value);say('Pago guardado.')}catch(err){say(err.message);$('#pg'+id).disabled=false}};
+}
 const envPay=e=>{
  if(!e||!e.propio)return '';
- return `${(e.pagos||[]).length?`<div class="card"><h4 style="margin:0 0 6px">Pagos recibidos</h4>${e.pagos.map(g=>`<div class="row"><span>${esc(g.fecha)} · ${esc(g.metodo)}</span><b>${esc(g.texto)}</b></div>`).join('')}</div>`:''}
- ${e.anulada?'':`${e.resta&&e.resta!=='0.00 USD'?`<div class="card"><h4 style="margin:0 0 6px">Registrar un pago</h4><label for="pm">Forma de pago</label><select id="pm">${METODOS.map(m=>`<option>${m}</option>`).join('')}</select>
- <label for="pk" id="plk">Monto en USD</label><input id="pk" inputmode="decimal" placeholder="${esc(e.resta.replace(' USD',''))}"><button class="pri" id="pgo">Guardar pago</button></div>`:''}
- <button id="pan" class="bad">Anular esta factura</button>`}`;
+ const falta=e.resta&&e.resta!=='0.00 USD';
+ return `${(e.pagos||[]).length?`<div class="card"><h4 style="margin:0 0 6px">Pagos recibidos</h4>${e.pagos.map(g=>`<div class="row"><span>${esc(g.fecha)} · ${esc(g.metodo)}</span><b>${esc(g.texto)}</b></div>${g.absorbe?`<small>Tú absorbiste ${esc(g.absorbe)} por el cambio</small>`:''}`).join('')}</div>`:''}
+ ${e.anulada?'':`${falta?payBox('Registrar un pago',e.resta,'e'):''}<button id="pan" class="bad">Anular esta factura</button>`}`;
 };
-function wirePay(cid,e){
- if(!e||!e.propio||e.anulada)return;
- const done=async()=>{delete fichas[cid];await loadFicha(cid);invoiceView(location.hash.slice(5))};
- if($('#pm'))$('#pm').onchange=()=>{$('#plk').textContent=/CUP/.test($('#pm').value)?'Monto en CUP':'Monto en USD'};
- if($('#pgo'))$('#pgo').onclick=async()=>{try{$('#pgo').disabled=true;await api('/api/sucursal/envio/pago',{id:e.id,metodo:$('#pm').value,monto:$('#pk').value});say('Pago guardado.');await done()}catch(err){say(err.message);$('#pgo').disabled=false}};
- $('#pan').onclick=async()=>{
-  if(!$('#pan').dataset.s){$('#pan').dataset.s=1;$('#pan').textContent='Toca otra vez para anularla';setTimeout(()=>{if($('#pan')){delete $('#pan').dataset.s;$('#pan').textContent='Anular esta factura'}},3500);return}
-  try{await api('/api/sucursal/envio/anular',{id:e.id});say('Factura anulada.');delete fichas[cid];location.hash='#cliente-'+cid}catch(err){say(err.message)}
- };
+const pedPay=(p,cobros)=>{
+ if(!p.factura||p.cancelado)return '';
+ const f=p.factura,falta=f.resta&&f.resta!=='0.00 USD';
+ return `${falta?payBox('Cobrar este pedido (el dinero es del dueño)',f.resta,'p'):''}${f.cobradoSucursal?`<div class="card"><small>Ya cobraste ${esc(f.cobradoSucursal)} de este pedido. Ese dinero lo debes remitir al dueño.</small></div>`:''}`;
+};
+function wirePay(cid,e,p){
+ const done=async()=>{delete fichas[cid];await loadFicha(cid);await loadCuenta().catch(()=>{});invoiceView(location.hash.slice(5))};
+ if(e&&e.propio&&!e.anulada){
+  if($('#pge'))wirePayBox('e',e.resta,async(m,v)=>{await api('/api/sucursal/envio/pago',{id:e.id,metodo:m,aplicar:v});await done()});
+  if($('#pan'))$('#pan').onclick=async()=>{
+   if(!$('#pan').dataset.s){$('#pan').dataset.s=1;$('#pan').textContent='Toca otra vez para anularla';setTimeout(()=>{if($('#pan')){delete $('#pan').dataset.s;$('#pan').textContent='Anular esta factura'}},3500);return}
+   try{await api('/api/sucursal/envio/anular',{id:e.id});say('Factura anulada.');delete fichas[cid];location.hash='#cliente-'+cid}catch(err){say(err.message)}
+  };
+ }
+ if(p&&p.factura&&$('#pgp'))wirePayBox('p',p.factura.resta,async(m,v)=>{await api('/api/sucursal/cobro-pedido',{cliente:cid,pedido:p.factura.numero,metodo:m,aplicar:v});await done()});
 }
 let cuenta=read('suc-cuenta');
 async function loadCuenta(){const d=await api('/api/sucursal/cuenta');cuenta=d;write('suc-cuenta',d);return d}
@@ -319,7 +352,8 @@ async function drawFactura(x){
  const f=x.f,col=(me.marca&&/^#[0-9a-f]{6}$/i.test(me.marca.color||''))?me.marca.color:'#d6336c',W=1080,SC=1;
  const logo=await loadImgSrc(me.marca&&/^data:image\//.test(me.marca.logo||'')?me.marca.logo:'');
  const lines=f.lineas||[],rows=f.cuentas||[];
- const H=440+lines.length*96+rows.length*54+(f.totalCup?54:0)+(f.pagado?54:0)+(f.restaCup&&f.resta!=='0.00 USD'?48:0)+(f.tasa?50:0)+(f.nota?50:0)+330;
+ const cargos=f.cargos||[];
+ const H=440+cargos.length*50+lines.length*96+rows.length*54+(f.totalCup?54:0)+(f.pagado?54:0)+(f.restaCup&&f.resta!=='0.00 USD'?48:0)+(f.tasa?50:0)+(f.nota?50:0)+330;
  const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d');g.scale(2,2);
  const F='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
  g.fillStyle='#fff';g.fillRect(0,0,W,H);
@@ -343,6 +377,7 @@ async function drawFactura(x){
  g.fillStyle='#1b1a1f';g.font=`700 40px ${F}`;g.fillText('Total',60,y+14);g.textAlign='right';g.fillText(f.total,W-60,y+14);g.textAlign='left';y+=90;
  if(f.totalCup){g.fillStyle='#55525b';g.font=`400 28px ${F}`;g.textAlign='right';g.fillText('En CUP  '+f.totalCup,W-60,y);g.textAlign='left';y+=54}
  if(f.pagado){g.fillStyle='#2f7d4f';g.font=`600 30px ${F}`;g.fillText('Pagado',60,y);g.textAlign='right';g.fillText(f.pagado,W-60,y);g.textAlign='left';y+=54}
+ for(const c of cargos){g.fillStyle='#55525b';g.font=`400 27px ${F}`;g.fillText(c.texto,60,y);g.textAlign='right';g.fillText('+ '+c.importe,W-60,y);g.textAlign='left';y+=50}
  const debe=f.resta&&f.resta!=='0.00 USD';
  g.fillStyle=debe?'#b3261e':'#2f7d4f';g.font=`700 36px ${F}`;g.fillText(debe?'Por pagar':'Pagada',60,y);if(debe){g.textAlign='right';g.fillText(f.resta,W-60,y);g.textAlign='left'}y+=50;
  if(debe&&f.restaCup){g.fillStyle='#55525b';g.font=`400 28px ${F}`;g.textAlign='right';g.fillText(f.restaCup,W-60,y);g.textAlign='left';y+=48}
@@ -379,14 +414,14 @@ function invoiceView(ref){
    ${(f.lineas||[]).map(l=>`<div class="row" style="margin-top:8px"><div>${esc(l.texto)}${l.detalle?`<small>${esc(l.detalle)}</small>`:''}</div><b>${esc(l.importe)}</b></div>`).join('')}
    <hr>${(f.cuentas||[]).map(r=>`<div class="row"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}
    <div class="row"><b>Total</b><b>${esc(f.total)}</b></div>${f.totalCup?`<div class="row"><span>En CUP</span><span>${esc(f.totalCup)}</span></div>`:''}
-   ${f.pagado?`<div class="row"><span>Pagado</span><span>${esc(f.pagado)}</span></div>`:''}<div class="row"><span>Por pagar</span><b>${esc(f.resta)}</b></div>${f.tasa?`<small>${esc(f.tasa)}</small>`:''}</div>`:'';
+   ${f.pagado?`<div class="row"><span>Pagado</span><span>${esc(f.pagado)}</span></div>`:''}${(f.cargos||[]).map(c=>`<div class="row"><span>${esc(c.texto)}</span><span>${esc(c.importe)}</span></div>`).join('')}<div class="row"><span>Por pagar</span><b>${esc(f.resta)}</b></div>${f.tasa?`<small>${esc(f.tasa)}</small>`:''}</div>`:'';
   app.innerHTML=`<h2>${esc(c.nombre)}</h2>
   ${p.factura?`<div class="card"><b>${p.cancelado?'Pedido cancelado':esc(STEPS[p.paso]||STEPS[0])}</b>${p.rastreo?`<small>Rastreo: ${esc(p.rastreo)}</small>`:''}${p.detalle?`<small>${esc(p.detalle)}</small>`:''}${p.demora?`<small>${esc(p.demora)}</small>`:''}
   ${p.cancelado?'':`<ol class="steps" style="margin-top:12px">${STEPS.map((t,i)=>`<li class="${i<=p.paso?'done':''} ${i===p.paso?'now':''}">${t}</li>`).join('')}</ol>`}</div>`:''}
   ${box(p.factura,'Factura del pedido')}${box(p.envio,'Factura de envío')}
-  ${envPay(p.envio)}
+  ${pedPay(p)}${envPay(p.envio)}
   <a class="btn" href="#cliente-${esc(id)}">Volver al cliente</a>`;
-  wirePay(id,p.envio);
+  wirePay(id,p.envio,p);
  };
  app.innerHTML='<p class="muted center">Cargando…</p>';
  if(fichas[id])draw(fichas[id]);
@@ -490,6 +525,8 @@ function accountView(){
  <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc(me.provincias.join(', ')||'ninguna todavía')}</small></div>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
  <h3>Mi cuenta con el dueño</h3><div class="card" id="ctn"><small>Cargando…</small></div>
+ <button class="pri" id="rmb">Registrar una remesa al dueño</button><div id="rmf"></div><div id="rml"></div>
+ <h3>Cargos por cambio</h3><div class="card" id="crg"><small>Cargando…</small></div>
  <h3>Tasa de cambio</h3><div class="card"><small>Cuántos CUP vale 1 USD en tu provincia. La ven tus clientes en sus pagos.</small>
  <label for="tsa">1 USD =</label><input id="tsa" inputmode="decimal" placeholder="Ej. 410" value="${me.tasa?esc(String(me.tasa)):''}"><button class="pri" id="tsg">Guardar tasa</button>
  <small id="tsf">${me.tasaFecha?'Actualizada '+esc(new Date(me.tasaFecha).toLocaleDateString('es',{day:'numeric',month:'long'})):'Aún no has puesto tu tasa.'}</small></div>
@@ -499,9 +536,39 @@ function accountView(){
  <button class="pri" type="submit">Cambiar PIN</button></form>
  <button id="out" class="bad" style="margin-top:22px">Salir</button>
  <p class="muted center" style="margin-top:18px">Versión ${APP_VER}</p><button id="upd">Buscar actualización</button>${offline?'<p class="muted center">Sin conexión: mostrando lo último guardado.</p>':''}`;
- const pintaCta=d=>{const u=c=>(c/100).toFixed(2)+' USD';$('#ctn').innerHTML=`<div class="two"><div><small>Libras enviadas</small><b>${Math.round((d.air+d.sea)*100)/100}</b></div><div><small>Facturado</small><b>${u(d.facturado)}</b></div><div><small>Cobrado</small><b>${u(d.cobrado)}</b></div><div><small>Mi ganancia</small><b>${u(d.ganancia)}</b></div></div><hr><div class="row"><span>Debo al dueño por envíos</span><b>${u(d.debe)}</b></div><small>Tus tarifas: aéreo cobras ${u(d.tarifas.air.cliente)}/lb y debes ${u(d.tarifas.air.deuda)}/lb; marítimo cobras ${u(d.tarifas.sea.cliente)}/lb y debes ${u(d.tarifas.sea.deuda)}/lb.</small>`};
- if(cuenta)pintaCta(cuenta);
- loadCuenta().then(d=>{if($('#ctn'))pintaCta(d)}).catch(()=>{if($('#ctn')&&!cuenta)$('#ctn').innerHTML='<small>No se pudo cargar. Revisa tu conexión.</small>'});
+ const mt=r=>r.metodo==='Transferencia CUP'?cupT(r.monto)+' a '+r.tasa+' ('+usdT(r.usd)+')':usdT(r.usd);
+ const pintaCta=d=>{
+  const u=usdT;
+  $('#ctn').innerHTML=`<small>Saldo que debo al dueño</small><b style="font-size:26px">${u(d.saldo)}</b><hr>
+  <div class="row"><span>Mis envíos (${Math.round((d.air+d.sea)*100)/100} lb)</span><span>${u(d.debe)}</span></div>
+  <div class="row"><span>Pedidos que cobré a mis clientes</span><span>${u(d.cobrosPedido)}</span></div>
+  <div class="row"><span>Remesas confirmadas</span><span>− ${u(d.remesasConfirmadas)}</span></div>
+  ${d.remesasPendientes?`<div class="row"><span>Remesas por confirmar</span><span>${u(d.remesasPendientes)}</span></div>`:''}
+  <hr><div class="two"><div><small>Facturado en envíos</small><b>${u(d.facturado)}</b></div><div><small>Mi ganancia en envíos</small><b>${u(d.ganancia)}</b></div></div>
+  ${d.absorbido?`<small style="margin-top:8px">Cargos por cambio que he absorbido: ${u(d.absorbido)}</small>`:''}
+  <small style="margin-top:8px">Tus tarifas: aéreo cobras ${u(d.tarifas.air.cliente)}/lb y debes ${u(d.tarifas.air.deuda)}/lb; marítimo cobras ${u(d.tarifas.sea.cliente)}/lb y debes ${u(d.tarifas.sea.deuda)}/lb.</small>`;
+  $('#rml').innerHTML=(d.remesas||[]).length?`<h4 style="margin:14px 0 6px">Mis remesas</h4>${d.remesas.slice(0,12).map(r=>`<div class="card"><div class="row"><div><b>${esc(r.metodo)}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>${r.motivo?`<small>${esc(r.motivo)}</small>`:''}</div><div style="text-align:right"><b>${esc(mt(r))}</b><small>${esc(r.estado)}</small></div></div>${r.estado==='pendiente'?`<button data-ra="${esc(r.id)}" style="margin-top:8px">Cancelar esta remesa</button>`:''}</div>`).join('')}`:'';
+  app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{try{await api('/api/sucursal/remesa/anular',{id:b.dataset.ra});say('Remesa cancelada.');pintaCta(await loadCuenta())}catch(err){say(err.message)}});
+  const r=d.reglas,sw=(k,v)=>`<label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="${k}" ${v?'checked':''} style="width:auto"> Cobrar este cargo a mi cliente</label>`;
+  $('#crg').innerHTML=`<small>Lo que te cuesta cambiar lo que cobras por Zelle o PayPal. Zelle y PayPal no llevan cargo.</small>
+  <label for="cg1">Efectivo USD: cargo (%)</label><input id="cg1" inputmode="decimal" value="${esc(String(r.usd_efectivo.pct))}">${sw('cg1c',r.usd_efectivo.cobrar)}
+  <label for="cg2">Efectivo CUP: tasa a la que compras el Zelle (CUP por 1 USD)</label><input id="cg2" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 410'))}" value="${r.cup_efectivo.tasa||''}">${sw('cg2c',r.cup_efectivo.cobrar)}
+  <label for="cg3">Transferencia CUP: tasa a la que compras el Zelle</label><input id="cg3" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 415'))}" value="${r.cup_transf.tasa||''}">${sw('cg3c',r.cup_transf.cobrar)}
+  <small style="margin-top:8px">Si no cobras el cargo, el cliente paga a tu tasa de cambio normal y tú absorbes la diferencia.</small><button class="pri" id="cgs">Guardar cargos</button>`;
+  $('#cgs').onclick=async()=>{try{await api('/api/sucursal/cobro-reglas',{reglas:{usd_efectivo:{pct:$('#cg1').value,cobrar:$('#cg1c').checked},cup_efectivo:{tasa:$('#cg2').value,cobrar:$('#cg2c').checked},cup_transf:{tasa:$('#cg3').value,cobrar:$('#cg3c').checked}}});say('Cargos guardados.');pintaCta(await loadCuenta())}catch(err){say(err.message)}};
+ };
+ if(cuenta&&cuenta.reglas)pintaCta(cuenta);
+ loadCuenta().then(d=>{if($('#ctn'))pintaCta(d)}).catch(()=>{if($('#ctn')&&!(cuenta&&cuenta.reglas))$('#ctn').innerHTML='<small>No se pudo cargar. Revisa tu conexión.</small>'});
+ $('#rmb').onclick=()=>{
+  $('#rmb').hidden=true;
+  $('#rmf').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">Nueva remesa</h4><small>Registra lo que ya enviaste al dueño. Él la confirma cuando le llegue.</small>
+  <label for="rm1">Cómo la enviaste</label><select id="rm1"><option>Zelle</option><option>PayPal</option><option>Transferencia CUP</option></select>
+  <label for="rm2" id="rm2l">Monto enviado (USD)</label><input id="rm2" inputmode="decimal">
+  <div id="rm3w" hidden><label for="rm3">Tasa acordada con el dueño (CUP por 1 USD)</label><input id="rm3" inputmode="decimal"></div>
+  <label for="rm4">Nota (opcional)</label><input id="rm4" maxlength="200"><button class="pri" id="rmo">Enviar al dueño para confirmar</button></div>`;
+  $('#rm1').onchange=()=>{const c=$('#rm1').value==='Transferencia CUP';$('#rm3w').hidden=!c;$('#rm2l').textContent=c?'Monto enviado (CUP)':'Monto enviado (USD)'};
+  $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
+ };
  $('#tsg').onclick=async()=>{try{const d=await api('/api/sucursal/tasa',{tasa:$('#tsa').value});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;write('suc-yo',me);say('Tasa guardada.');accountView()}catch(err){say(err.message)}};
  $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
  $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
