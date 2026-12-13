@@ -42,6 +42,7 @@ button.card{text-align:left;font-weight:400;margin:0 0 11px;display:block}
 .note{background:var(--pk-soft);border:1px solid color-mix(in srgb,var(--pk),#fff 60%);border-radius:14px;padding:11px 13px;margin:0 0 11px}
 .muted{color:var(--muted);font-size:13px}.center{text-align:center}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.vt button{margin:0;padding:10px;font-size:18px}.vt button.on{background:linear-gradient(180deg,var(--pk),var(--pk-d));color:#fff}
 .seg button{margin:0;padding:10px}.seg button.on{background:linear-gradient(180deg,var(--pk),var(--pk-d));color:#fff;box-shadow:0 3px 0 color-mix(in srgb,var(--pk),#000 55%)}
 .pin{font:700 30px ui-monospace,Consolas,monospace;letter-spacing:.2em;text-align:center;padding:10px 0;user-select:all}
 .art{border-left:4px solid var(--pk)}
@@ -101,7 +102,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v41';
+const APP_VER='v42';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -653,6 +654,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-12-votos',fecha:'2026-12-12T20:00:00Z',titulo:'Novedad: responde los avisos del dueño',texto:'En los avisos del dueño ahora puedes marcarlos como leídos o votar 👍 o 👎. Si quieres, puedes enviarle una sugerencia o hablar con él por la app, WhatsApp, SMS, llamada o correo. No es obligatorio: puedes votar y ya.'},
  {id:'app-2026-12-12-remesa-cuenta',fecha:'2026-12-12T18:30:00Z',titulo:'Novedad: a qué cuenta enviar tus remesas',texto:'Al registrar una remesa ahora ves la cuenta del dueño (Zelle, PayPal o transferencia) con un botón para copiarla. El dueño ve a qué cuenta dijiste que la enviaste y confirma que le llegó.'},
  {id:'app-2026-12-12-inicio',fecha:'2026-12-12T18:00:00Z',titulo:'Novedad: pantalla de Inicio',texto:'Ahora la app abre en Inicio: ves de un vistazo las solicitudes por revisar, las facturas por cobrar, tu saldo con el dueño y los avisos nuevos, con accesos rápidos para crear un cliente o registrar una remesa.'},
  {id:'app-2026-12-12-bloqueo',fecha:'2026-12-12T17:45:00Z',titulo:'Novedad: PIN y bloqueo automático',texto:'Tu app ahora se bloquea sola y te pide tu PIN al volver, igual que la app de los clientes. Elige el tiempo en Cuenta > Bloqueo de la app (Nunca, 30 segundos, 1, 5 o 15 minutos) o toca "Bloquear ahora".\n\nLa primera vez tendrás que entrar de nuevo con tu teléfono y tu PIN.'},
@@ -662,12 +664,46 @@ const APP_NEWS=[
 const allAvisos=()=>avisos.concat(APP_NEWS.map(a=>({...a,tipo:'sistema'}))).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
 const seen=()=>read('suc-avisos-vistos')||[];
 const unseen=()=>{const v=new Set(seen());return allAvisos().filter(a=>!v.has(a.id))};
+let avOpen=null;
+const dueñoNum=()=>{let d=String((shop&&shop.telefono)||'').replace(/\D/g,'');if(d.length===8)d='53'+d;return d};
+async function responder(id,cambio){
+ try{const d=await api('/api/sucursal/aviso/responder',{id,...cambio});const a=avisos.find(x=>x.id===id);if(a)a.resp=d.resp;write('suc-avisos',avisos)}
+ catch(e){say(e.message);return false}
+ return true;
+}
+function respBox(a){
+ const r=a.resp||{leido:false,voto:'',canal:'',mensaje:''},cerr=read('suc-av-cerrado')||[];
+ const tb=(v,t,cls)=>`<button data-vt="${v}" data-a="${esc(a.id)}" class="${r.voto===v?'on':''}" style="flex:1">${t}</button>`;
+ let h=`<div class="vt" style="display:flex;gap:8px;margin-top:10px">${r.leido||r.voto?'':`<button data-lei="${esc(a.id)}" style="flex:1.3">Marcar como leído</button>`}${tb('si','👍')}${tb('no','👎')}</div>`;
+ if(r.leido&&!r.voto)h+=`<small style="display:block;margin-top:6px">Leído. Si quieres, dale 👍 o 👎.</small>`;
+ if(r.voto&&!r.canal&&!cerr.includes(a.id)){
+  const q=r.voto==='si'?'¿Tienes alguna sugerencia que enviar sobre este aviso?':'¿Deseas comunicarte con el Dueño del Negocio para debatir este aviso?';
+  const txt=`Sobre el aviso «${a.titulo}»: ${r.voto==='si'?'tengo una sugerencia. ':'quiero comentar mi desacuerdo. '}`;
+  const n=dueñoNum();
+  h+=`<div style="margin-top:10px;padding:12px;border-radius:14px;background:var(--pk-soft)"><b>${q}</b>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+   <button data-ca="app" data-a="${esc(a.id)}">Por la app</button>
+   ${n?`<a class="btn" data-cl="whatsapp" data-a="${esc(a.id)}" target="_blank" rel="noopener" href="${esc(waLink(n,txt))}">WhatsApp</a><a class="btn" data-cl="sms" data-a="${esc(a.id)}" href="sms:+${n}?body=${encodeURIComponent(txt)}">SMS</a><a class="btn" data-cl="llamada" data-a="${esc(a.id)}" href="tel:+${n}">Llamar</a>`:''}
+   ${shop&&shop.correo?`<a class="btn" data-cl="correo" data-a="${esc(a.id)}" href="mailto:${esc(shop.correo)}?subject=${encodeURIComponent('Sobre el aviso: '+a.titulo)}&body=${encodeURIComponent(txt)}">Correo</a>`:''}
+   <button data-cn="${esc(a.id)}">No, gracias</button></div>
+  ${avOpen===a.id?`<label for="avm-${esc(a.id)}">Tu mensaje para el dueño</label><textarea id="avm-${esc(a.id)}" rows="3" maxlength="600" placeholder="Escribe aquí"></textarea><button class="pri" data-cs="${esc(a.id)}" style="margin-top:8px">Enviar mensaje</button>`:''}</div>`;
+ }
+ if(r.canal)h+=`<small style="display:block;margin-top:8px">${r.mensaje?'Tu mensaje al dueño: «'+esc(r.mensaje)+'»':'Te comunicaste con el dueño por '+({whatsapp:'WhatsApp',sms:'SMS',llamada:'llamada',correo:'correo',app:'la app'}[r.canal]||r.canal)+'.'}</small>`;
+ return h;
+}
 function noticesView(){
  const fresh=new Set(unseen().map(a=>a.id));
  app.innerHTML=`<h2>Avisos</h2>
- ${allAvisos().map(a=>`<div class="card ${fresh.has(a.id)?'fresh':''}">${a.tipo==='sistema'?'<span class="tagc">Automático</span><br>':''}<b>${esc(a.titulo)}</b><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:6px 0 0">${esc(a.texto)}</pre><small>${fresh.has(a.id)?'<b style="color:var(--pk-t)">Nuevo</b> · ':''}${ago(a.fecha)}</small></div>`).join('')||'<div class="card">Todavía no hay avisos. Aquí verás los mensajes del dueño y cuando se resuelvan tus pedidos.</div>'}`;
+ ${allAvisos().map(a=>`<div class="card ${fresh.has(a.id)?'fresh':''}">${a.tipo==='sistema'?'<span class="tagc">Automático</span><br>':''}<b>${esc(a.titulo)}</b><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:6px 0 0">${esc(a.texto)}</pre><small>${fresh.has(a.id)?'<b style="color:var(--pk-t)">Nuevo</b> · ':''}${ago(a.fecha)}</small>${a.tipo==='aviso'?respBox(a):''}</div>`).join('')||'<div class="card">Todavía no hay avisos. Aquí verás los mensajes del dueño y cuando se resuelvan tus pedidos.</div>'}`;
  write('suc-avisos-vistos',allAvisos().map(a=>a.id));
  $('#na').hidden=true;
+ const redo=()=>noticesView();
+ app.querySelectorAll('[data-lei]').forEach(b=>b.onclick=async()=>{if(await responder(b.dataset.lei,{}))redo()});
+ app.querySelectorAll('[data-vt]').forEach(b=>b.onclick=async()=>{const a=avisos.find(x=>x.id===b.dataset.a),v=b.dataset.vt;if(await responder(b.dataset.a,{voto:a&&a.resp&&a.resp.voto===v?'':v})){write('suc-av-cerrado',(read('suc-av-cerrado')||[]).filter(x=>x!==b.dataset.a));redo()}});
+ app.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{avOpen=b.dataset.a;redo();setTimeout(()=>{const t=$('#avm-'+b.dataset.a);if(t)t.focus()},50)});
+ app.querySelectorAll('[data-cn]').forEach(b=>b.onclick=()=>{write('suc-av-cerrado',(read('suc-av-cerrado')||[]).concat(b.dataset.cn));redo()});
+ app.querySelectorAll('[data-cs]').forEach(b=>b.onclick=async()=>{const t=$('#avm-'+b.dataset.cs).value.trim();if(!t)return say('Escribe tu mensaje.');b.disabled=true;if(await responder(b.dataset.cs,{canal:'app',mensaje:t})){avOpen=null;say('Mensaje enviado al dueño.')}redo()});
+ app.querySelectorAll('[data-cl]').forEach(b=>b.addEventListener('click',()=>{responder(b.dataset.a,{canal:b.dataset.cl}).then(()=>setTimeout(redo,400))}));
 }
 
 /* ---------- personalizar ---------- */
