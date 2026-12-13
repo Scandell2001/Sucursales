@@ -105,7 +105,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v46';
+const APP_VER='v47';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -278,8 +278,9 @@ function clientsView(){
  ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
  $('#q').oninput=e=>{search=e.target.value;const p=e.target.selectionStart;clientsView();$('#q').focus();$('#q').setSelectionRange(p,p)};
 }
+const clientLink=()=>{const e=String(me&&me.marca&&me.marca.enlace||'').replace(/[?#].*$/,'');return e?(e.endsWith('/')?e:e+'/')+(me.id?'?s='+encodeURIComponent(me.id):''):''};
 function accessText(c,pin){
- const link=me&&me.marca&&me.marca.enlace||'';
+ const link=clientLink();
  return `Hola ${c.nombre.split(' ')[0]}, soy de ${me?me.nombre:"Leah's Store"}. Ya tienes tu acceso para hacer y seguir tus pedidos.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${c.telefono}\nPIN: ${pin}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`;
 }
 function pinCard(c,pin){
@@ -602,6 +603,7 @@ function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
  <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc(me.provincias.join(', ')||'ninguna todavía')}</small></div>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
+ ${clientLink()?`<div class="card"><b>Enlace para mis clientes</b><small>Mándalo a tus clientes. Al abrirlo e instalar la app, saldrá con tu nombre y tu logo.</small><input id="clk" readonly value="${esc(clientLink())}" style="margin:8px 0"><button id="clc">Copiar enlace</button></div>`:''}
  <details class="acc" data-ac="cta"${accOpen.includes('cta')?' open':''}><summary>Mi cuenta con el dueño</summary><div class="card" id="ctn"><small>Cargando…</small></div>
  <button class="pri" id="rmb">Registrar una remesa al dueño</button><div id="rmf"></div><div id="rml"></div></details>
  <details class="acc" data-ac="cam"${accOpen.includes('cam')?' open':''}><summary>Cargos por cambio y tasa</summary><h4 style="margin:8px 0 4px">Cargos por cambio</h4><div class="card" id="crg"><small>Cargando…</small></div>
@@ -654,6 +656,7 @@ function accountView(){
   $('#rm1').onchange=()=>{const c=$('#rm1').value==='Transferencia CUP';$('#rm3w').hidden=!c;$('#rm2l').textContent=c?'Monto enviado (CUP)':'Monto enviado (USD)';pintaDestino()};
   $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value,destino:(cuentaDe($('#rm1').value)||{}).info||''});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
  };
+ if($('#clc'))$('#clc').onclick=async()=>{try{await navigator.clipboard.writeText(clientLink());say('Enlace copiado.')}catch(e){$('#clk').select();say('Mantén el dedo sobre el enlace para copiarlo.')}};
  $('#tsg').onclick=async()=>{try{const d=await api('/api/sucursal/tasa',{tasa:$('#tsa').value});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;write('suc-yo',me);say('Tasa guardada.');accountView()}catch(err){say(err.message)}};
  $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});await setLock($('#pn').value.trim());say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
  $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
@@ -677,6 +680,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-13-icono',fecha:'2026-12-13T17:00:00Z',titulo:'Novedad: tus clientes instalan la app con tu logo',texto:'Ahora la app de tus clientes se instala con el nombre y el logo de tu sucursal (ya no con la "S"). Para eso, ellos deben abrirla desde tu enlace nuevo: lo ves en Mi cuenta > Enlace para mis clientes y también va incluido en el mensaje de acceso por WhatsApp. Si un cliente ya la tenía instalada, que borre el icono viejo y la instale otra vez desde ese enlace.'},
  {id:'app-2026-12-13-specs',fecha:'2026-12-13T14:00:00Z',titulo:'Novedad: pregunta de especificaciones en los pedidos',texto:'Al hacer un pedido para un cliente, cada artículo pregunta si tiene especificaciones (talla, color, modelo…). Así no se nos pasa ningún detalle y el dueño no tiene que volver a preguntarte.'},
  {id:'app-2026-12-12-cuenta',fecha:'2026-12-12T23:00:00Z',titulo:'Novedad: tu pestaña Cuenta, más ordenada',texto:'Ahora Cuenta tiene secciones que se abren y se cierran: tu cuenta con el dueño, cargos y tasa de cambio, y personalización y seguridad. Así hay menos que deslizar.'},
  {id:'app-2026-12-12-resumen',fecha:'2026-12-12T22:00:00Z',titulo:'Novedad: resumen de tu negocio en Inicio',texto:'En Inicio ahora ves un resumen con lo facturado, lo cobrado, tu ganancia, las libras y los pedidos cobrados. Cambia entre Hoy, 7 días, Mes, Año y Todo.'},
