@@ -101,7 +101,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v40';
+const APP_VER='v41';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -603,7 +603,7 @@ function accountView(){
   <hr><div class="two"><div><small>Facturado en envíos</small><b>${u(d.facturado)}</b></div><div><small>Mi ganancia en envíos</small><b>${u(d.ganancia)}</b></div></div>
   ${d.absorbido?`<small style="margin-top:8px">Cargos por cambio que he absorbido: ${u(d.absorbido)}</small>`:''}
   <small style="margin-top:8px">Tus tarifas: aéreo cobras ${u(d.tarifas.air.cliente)}/lb y debes ${u(d.tarifas.air.deuda)}/lb; marítimo cobras ${u(d.tarifas.sea.cliente)}/lb y debes ${u(d.tarifas.sea.deuda)}/lb.</small>`;
-  $('#rml').innerHTML=(d.remesas||[]).length?`<h4 style="margin:14px 0 6px">Mis remesas</h4>${d.remesas.slice(0,12).map(r=>`<div class="card"><div class="row"><div><b>${esc(r.metodo)}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>${r.motivo?`<small>${esc(r.motivo)}</small>`:''}</div><div style="text-align:right"><b>${esc(mt(r))}</b><small>${esc(r.estado)}</small></div></div>${r.estado==='pendiente'?`<button data-ra="${esc(r.id)}" style="margin-top:8px">Cancelar esta remesa</button>`:''}</div>`).join('')}`:'';
+  $('#rml').innerHTML=(d.remesas||[]).length?`<h4 style="margin:14px 0 6px">Mis remesas</h4>${d.remesas.slice(0,12).map(r=>`<div class="card"><div class="row"><div><b>${esc(r.metodo)}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}${r.motivo?`<small>${esc(r.motivo)}</small>`:''}</div><div style="text-align:right"><b>${esc(mt(r))}</b><small>${esc(r.estado)}</small></div></div>${r.estado==='pendiente'?`<button data-ra="${esc(r.id)}" style="margin-top:8px">Cancelar esta remesa</button>`:''}</div>`).join('')}`:'';
   app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{try{await api('/api/sucursal/remesa/anular',{id:b.dataset.ra});say('Remesa cancelada.');pintaCta(await loadCuenta())}catch(err){say(err.message)}});
   const r=d.reglas,sw=(k,v)=>`<label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="${k}" ${v?'checked':''} style="width:auto"> Cobrar este cargo a mi cliente</label>`;
   $('#crg').innerHTML=`<small>Lo que te cuesta cambiar lo que cobras por Zelle o PayPal. Zelle y PayPal no llevan cargo.</small>
@@ -619,11 +619,17 @@ function accountView(){
   $('#rmb').hidden=true;
   $('#rmf').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">Nueva remesa</h4><small>Registra lo que ya enviaste al dueño. Él la confirma cuando le llegue.</small>
   <label for="rm1">Cómo la enviaste</label><select id="rm1"><option>Zelle</option><option>PayPal</option><option>Transferencia CUP</option></select>
+  <div id="rmd"></div>
   <label for="rm2" id="rm2l">Monto enviado (USD)</label><input id="rm2" inputmode="decimal">
   <div id="rm3w" hidden><label for="rm3">Tasa acordada con el dueño (CUP por 1 USD)</label><input id="rm3" inputmode="decimal"></div>
   <label for="rm4">Nota (opcional)</label><input id="rm4" maxlength="200"><button class="pri" id="rmo">Enviar al dueño para confirmar</button></div>`;
-  $('#rm1').onchange=()=>{const c=$('#rm1').value==='Transferencia CUP';$('#rm3w').hidden=!c;$('#rm2l').textContent=c?'Monto enviado (CUP)':'Monto enviado (USD)'};
-  $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
+  const cuentaDe=m=>((shop&&shop.cuentas)||[]).find(c=>c.metodo===m);
+  const pintaDestino=()=>{const m=$('#rm1').value,c=cuentaDe(m);
+   $('#rmd').innerHTML=c?`<div class="card" style="margin-top:10px;background:var(--pk-soft)"><small>Envía a esta cuenta del dueño (${esc(m)})</small><b style="display:block;white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.info)}</b><button id="rmc" type="button" style="margin-top:8px">Copiar</button></div>`:`<p class="muted" style="margin:10px 0 0">El dueño aún no ha publicado su cuenta de ${esc(m)}. Pídesela por WhatsApp antes de enviar.</p>`;
+   if($('#rmc'))$('#rmc').onclick=async()=>{try{await navigator.clipboard.writeText(c.info);say('Cuenta copiada.')}catch(e){say('No se pudo copiar. Selecciónala y cópiala.')}}};
+  pintaDestino();
+  $('#rm1').onchange=()=>{const c=$('#rm1').value==='Transferencia CUP';$('#rm3w').hidden=!c;$('#rm2l').textContent=c?'Monto enviado (CUP)':'Monto enviado (USD)';pintaDestino()};
+  $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value,destino:(cuentaDe($('#rm1').value)||{}).info||''});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
  };
  $('#tsg').onclick=async()=>{try{const d=await api('/api/sucursal/tasa',{tasa:$('#tsa').value});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;write('suc-yo',me);say('Tasa guardada.');accountView()}catch(err){say(err.message)}};
  $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});await setLock($('#pn').value.trim());say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
@@ -647,6 +653,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-12-remesa-cuenta',fecha:'2026-12-12T18:30:00Z',titulo:'Novedad: a qué cuenta enviar tus remesas',texto:'Al registrar una remesa ahora ves la cuenta del dueño (Zelle, PayPal o transferencia) con un botón para copiarla. El dueño ve a qué cuenta dijiste que la enviaste y confirma que le llegó.'},
  {id:'app-2026-12-12-inicio',fecha:'2026-12-12T18:00:00Z',titulo:'Novedad: pantalla de Inicio',texto:'Ahora la app abre en Inicio: ves de un vistazo las solicitudes por revisar, las facturas por cobrar, tu saldo con el dueño y los avisos nuevos, con accesos rápidos para crear un cliente o registrar una remesa.'},
  {id:'app-2026-12-12-bloqueo',fecha:'2026-12-12T17:45:00Z',titulo:'Novedad: PIN y bloqueo automático',texto:'Tu app ahora se bloquea sola y te pide tu PIN al volver, igual que la app de los clientes. Elige el tiempo en Cuenta > Bloqueo de la app (Nunca, 30 segundos, 1, 5 o 15 minutos) o toca "Bloquear ahora".\n\nLa primera vez tendrás que entrar de nuevo con tu teléfono y tu PIN.'},
  {id:'app-2026-12-12-actualizar',fecha:'2026-12-12T17:00:00Z',titulo:'Novedad: botón para actualizar la app',texto:'Arriba a la derecha hay un botón ↻. Tócalo y confirma con un segundo toque para buscar una actualización cuando quieras.'},
