@@ -13,6 +13,7 @@
 [hidden]{display:none!important}
 body{margin:0;font:15px/1.45 system-ui,Roboto,sans-serif;color:var(--ink);background:linear-gradient(180deg,var(--bg1),var(--bg2)) fixed;min-height:100vh;zoom:var(--z)}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;background:#111;color:#fff;border-bottom:3px solid var(--pk)}
+header button.hup{margin:0 0 0 auto;flex:none;width:36px;height:36px;padding:0;border-radius:18px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;font:600 18px system-ui;box-shadow:none;display:grid;place-items:center}header button.hup.ask{width:auto;padding:0 13px;font-size:13px;background:rgba(255,255,255,.3)}
 header .logo{width:42px;height:42px;border-radius:12px;background:var(--pk);display:grid;place-items:center;font:700 22px Georgia,serif;overflow:hidden;flex:none}header .logo.img{background:#fff}header .logo img{width:100%;height:100%;object-fit:contain}
 header b{font:700 18px Georgia,serif;flex:1;min-width:0}
 header small{display:block;font:12px system-ui;color:#ffb8d1;font-weight:400}
@@ -84,7 +85,7 @@ body.dk .sw button{border-color:#17161b}
 </style>
 </head>
 <body>
-<header id="top" hidden><div class="logo" id="lg">L</div><b id="tt">Leah's Store<small id="ts"></small></b></header>
+<header id="top" hidden><div class="logo" id="lg">L</div><b id="tt">Leah's Store<small id="ts"></small></b><button class="hup" id="hup" aria-label="Actualizar la aplicación" title="Actualizar la aplicación">↻</button></header>
 <main id="app"></main>
 <nav id="tabs" hidden><a href="#solicitudes" data-t="solicitudes"><b>✉</b>Solicitudes<i id="nb" hidden></i></a><a href="#clientes" data-t="clientes"><b>☺</b>Clientes</a><a href="#facturas" data-t="facturas"><b>▤</b>Facturas</a><a href="#avisos" data-t="avisos"><b>✦</b>Avisos<i id="na" hidden></i></a><a href="#cuenta" data-t="cuenta"><b>⚙</b>Cuenta</a></nav>
 <div id="msg" hidden role="status"></div>
@@ -96,8 +97,9 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v36';
+const APP_VER='v37';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
+(()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
 let token=read('suc-ficha'),me=read('suc-yo'),shop=read('suc-tienda')||{},sols=read('suc-sols')||[],clients=read('suc-clientes')||[],avisos=read('suc-avisos')||[];
@@ -590,6 +592,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-12-actualizar',fecha:'2026-12-12T17:00:00Z',titulo:'Novedad: botón para actualizar la app',texto:'Arriba a la derecha hay un botón ↻. Tócalo y confirma con un segundo toque para buscar una actualización cuando quieras.'},
  {id:'app-2026-12-12-cobros',fecha:'2026-12-12T16:30:00Z',titulo:'Novedad: cobros, cargos por cambio y remesas',texto:'Ahora puedes cobrar los pedidos de tus clientes y los envíos con Zelle, PayPal, Efectivo USD, Efectivo CUP o Transferencia CUP.\n\nEn Cuenta > Cargos por cambio pones tu % de efectivo USD y la tasa a la que compras el Zelle, y decides si se lo cobras al cliente (sale como línea en su factura).\n\nEn Cuenta > Mi cuenta con el dueño ves tu saldo y registras las remesas que le envías (Zelle, PayPal o Transferencia CUP). El dueño las confirma y te llega un aviso.'}
 ];
 const allAvisos=()=>avisos.concat(APP_NEWS.map(a=>({...a,tipo:'sistema'}))).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
