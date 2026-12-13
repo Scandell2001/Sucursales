@@ -102,7 +102,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v42';
+const APP_VER='v43';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -167,7 +167,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefer
 function skin(){applyStyle();
  const lg=$('#lg'),L=me&&me.marca&&me.marca.logo;
  if(/^data:image\//.test(L||'')){if(!lg.classList.contains('img')||lg.firstChild.src!==L){lg.className='logo img';lg.innerHTML=`<img alt="" src="${esc(L)}">`}}else{lg.className='logo';lg.textContent=((me&&me.nombre)||'L').trim().charAt(0).toUpperCase()}
- $('#tt').firstChild.textContent=(me&&me.nombre)||"Leah's Store";$('#ts').textContent=(me&&me.marca&&me.marca.lema)||'Panel de la sucursal'}
+ $('#tt').firstChild.textContent=(me&&me.nombre)||"Leah's Store";$('#ts').textContent=me&&me.prueba?'SUCURSAL DE PRUEBA · nada de esto es real':(me&&me.marca&&me.marca.lema)||'Panel de la sucursal'}
 async function refresh(loud){
  if(!token||busy)return;busy=true;
  try{
@@ -654,6 +654,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-12-corregir',fecha:'2026-12-12T21:00:00Z',titulo:'Novedad: el dueño puede corregir envíos y cobros',texto:'Si un envío o un cobro se registró por error, el dueño también puede anularlo desde su app y tu saldo se corrige solo. Tú sigues pudiendo anular los tuyos.'},
  {id:'app-2026-12-12-votos',fecha:'2026-12-12T20:00:00Z',titulo:'Novedad: responde los avisos del dueño',texto:'En los avisos del dueño ahora puedes marcarlos como leídos o votar 👍 o 👎. Si quieres, puedes enviarle una sugerencia o hablar con él por la app, WhatsApp, SMS, llamada o correo. No es obligatorio: puedes votar y ya.'},
  {id:'app-2026-12-12-remesa-cuenta',fecha:'2026-12-12T18:30:00Z',titulo:'Novedad: a qué cuenta enviar tus remesas',texto:'Al registrar una remesa ahora ves la cuenta del dueño (Zelle, PayPal o transferencia) con un botón para copiarla. El dueño ve a qué cuenta dijiste que la enviaste y confirma que le llegó.'},
  {id:'app-2026-12-12-inicio',fecha:'2026-12-12T18:00:00Z',titulo:'Novedad: pantalla de Inicio',texto:'Ahora la app abre en Inicio: ves de un vistazo las solicitudes por revisar, las facturas por cobrar, tu saldo con el dueño y los avisos nuevos, con accesos rápidos para crear un cliente o registrar una remesa.'},
