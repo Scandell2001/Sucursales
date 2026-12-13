@@ -62,6 +62,8 @@ nav a b{display:block;font-size:20px;line-height:1.1}
 nav a.on{color:#fff;background:#2a2730}
 nav a i{position:absolute;top:2px;left:calc(50% + 8px);font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;background:var(--pk);color:#fff;display:grid;place-items:center;padding:0 5px}
 #msg{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:9;background:#111;color:#fff;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3);pointer-events:none}
+#lock{position:fixed;inset:0;z-index:20;background:linear-gradient(180deg,var(--bg1),var(--bg2));display:grid;place-items:center;padding:24px}.lbox{width:100%;max-width:340px;text-align:center}.lbox .big{width:72px;height:72px;margin:0 auto 10px;border-radius:20px;background:var(--pk);display:grid;place-items:center;color:#fff;font:700 40px Georgia,serif}.lbox input{text-align:center;letter-spacing:6px;margin:10px 0}.lbox button{margin-top:8px}
+body.locked main,body.locked header,body.locked nav{visibility:hidden}
 .login{max-width:420px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 56px) 20px 40px;text-align:center}
 .login .big{width:84px;height:84px;margin:0 auto 14px;border-radius:24px;background:var(--pk);display:grid;place-items:center;color:#fff;font:700 48px Georgia,serif}
 .login h1{font:700 28px Georgia,serif;margin:0 0 4px}.login p{color:var(--muted);margin:0 0 18px}
@@ -88,6 +90,7 @@ body.dk .sw button{border-color:#17161b}
 <header id="top" hidden><div class="logo" id="lg">L</div><b id="tt">Leah's Store<small id="ts"></small></b><button class="hup" id="hup" aria-label="Actualizar la aplicación" title="Actualizar la aplicación">↻</button></header>
 <main id="app"></main>
 <nav id="tabs" hidden><a href="#solicitudes" data-t="solicitudes"><b>✉</b>Solicitudes<i id="nb" hidden></i></a><a href="#clientes" data-t="clientes"><b>☺</b>Clientes</a><a href="#facturas" data-t="facturas"><b>▤</b>Facturas</a><a href="#avisos" data-t="avisos"><b>✦</b>Avisos<i id="na" hidden></i></a><a href="#cuenta" data-t="cuenta"><b>⚙</b>Cuenta</a></nav>
+<div id="lock" hidden><div class="lbox"><div class="big">L</div><h2>App bloqueada</h2><p class="muted">Escribe tu PIN para seguir.</p><input id="lkp" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"><button class="pri" id="lkb">Desbloquear</button><button id="lkx">Salir de mi cuenta</button></div></div>
 <div id="msg" hidden role="status"></div>
 <script src="config.js"></script>
 <script>
@@ -97,7 +100,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v38';
+const APP_VER='v39';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -116,7 +119,32 @@ async function api(path,body,method){
   return d;
  }catch(e){if(!e.status)e.message='Sin conexión. Revisa tu internet.';throw e}finally{clearTimeout(t)}
 }
-function logout(){token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs','suc-cuenta','suc-facturas'].forEach(k=>write(k,null));location.hash='';show()}
+function logout(){unlock();['suc-lock','suc-activo','suc-fallos'].forEach(k=>write(k,null));token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs','suc-cuenta','suc-facturas'].forEach(k=>write(k,null));location.hash='';show()}
+/* bloqueo automático: pide el PIN al volver si pasó el tiempo elegido (igual que en la app de clientes) */
+let locked=false;
+const canLock=!!(window.crypto&&crypto.subtle);
+const lockSecs=()=>{const v=read('suc-bloqueo');return v===null||v===undefined?60:+v};
+const sha=async(p,salt)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+p)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function setLock(pin){if(!canLock)return;const salt=Math.random().toString(36).slice(2)+Date.now().toString(36);write('suc-lock',{salt,h:await sha(pin,salt)});write('suc-fallos',0)}
+const stamp=()=>{if(token&&!locked)write('suc-activo',Date.now())};
+function needLock(){
+ if(!token||!canLock)return false;
+ const s=lockSecs();if(!s)return false;
+ const a=read('suc-activo');
+ return !a||Date.now()<a||Date.now()-a>s*1000;
+}
+function lockUp(){locked=true;document.body.classList.add('locked');$('#lock').hidden=false;$('#lkp').value='';setTimeout(()=>$('#lkp').focus(),60)}
+function unlock(){locked=false;document.body.classList.remove('locked');$('#lock').hidden=true;stamp()}
+async function tryUnlock(){
+ const L=read('suc-lock'),pin=$('#lkp').value.trim();
+ if(!L){try{await api('/api/sucursal/salir',{})}catch(e){}return logout()}
+ if(await sha(pin,L.salt)===L.h){write('suc-fallos',0);unlock();show();refresh()}
+ else{
+  const n=(read('suc-fallos')||0)+1;write('suc-fallos',n);
+  if(n>=5){try{await api('/api/sucursal/salir',{})}catch(e){}logout();say('Demasiados intentos. Entra otra vez con tu PIN.')}
+  else{$('#lkp').value='';say(`PIN incorrecto. Te quedan ${5-n} intentos.`)}
+ }
+}
 const hexOk=h=>/^#[0-9a-f]{6}$/i.test(h||'');
 const PREF0={tema:'claro',c:'',t:1,f:'',b:false,i:false,fondo:'suave',ts:0};
 const prefs=()=>Object.assign({},PREF0,read('suc-prefs')||{});
@@ -168,7 +196,7 @@ function loginView(){
  <button class="pri" id="go" type="submit">Entrar</button></form></div>`;
  $('#fl').onsubmit=async e=>{
   e.preventDefault();$('#go').disabled=true;$('#go').textContent='Entrando…';
-  try{const d=await api('/api/sucursal/entrar',{telefono:$('#tel').value,pin:$('#pin').value});token=d.ficha;write('suc-ficha',token);location.hash='#solicitudes';await refresh();}
+  try{const d=await api('/api/sucursal/entrar',{telefono:$('#tel').value,pin:$('#pin').value});token=d.ficha;write('suc-ficha',token);await setLock($('#pin').value.trim());stamp();location.hash='#solicitudes';await refresh();}
   catch(err){say(err.message);$('#go').disabled=false;$('#go').textContent='Entrar'}
  };
 }
@@ -533,6 +561,7 @@ function accountView(){
  <label for="tsa">1 USD =</label><input id="tsa" inputmode="decimal" placeholder="Ej. 410" value="${me.tasa?esc(String(me.tasa)):''}"><button class="pri" id="tsg">Guardar tasa</button>
  <small id="tsf">${me.tasaFecha?'Actualizada '+esc(new Date(me.tasaFecha).toLocaleDateString('es',{day:'numeric',month:'long'})):'Aún no has puesto tu tasa.'}</small></div>
  <h3>Personalización</h3><a class="card" href="#estilo" style="display:block;text-decoration:none;color:inherit"><small>Tema, color, fondo y letra</small><b>Personalizar mi app</b></a>
+ ${canLock?`<h3>Bloqueo de la app</h3><label for="lk">Pedir mi PIN cuando vuelvo a la app</label><select id="lk">${[[0,'Nunca'],[30,'A los 30 segundos'],[60,'Al minuto'],[300,'A los 5 minutos'],[900,'A los 15 minutos']].map(([v,t])=>`<option value="${v}" ${v===lockSecs()?'selected':''}>${t}</option>`).join('')}</select><button id="lnow" style="margin-top:10px">Bloquear ahora</button>`:''}
  <h3>Cambiar mi PIN</h3><form id="fp"><label for="pa">PIN actual</label><input id="pa" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
  <label for="pn">PIN nuevo (6 números)</label><input id="pn" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
  <button class="pri" type="submit">Cambiar PIN</button></form>
@@ -572,8 +601,9 @@ function accountView(){
   $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
  };
  $('#tsg').onclick=async()=>{try{const d=await api('/api/sucursal/tasa',{tasa:$('#tsa').value});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;write('suc-yo',me);say('Tasa guardada.');accountView()}catch(err){say(err.message)}};
- $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
+ $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});await setLock($('#pn').value.trim());say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
  $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
+ if($('#lk')){$('#lk').onchange=e=>{write('suc-bloqueo',+e.target.value);say('Listo. Se aplicará la próxima vez que salgas.')};$('#lnow').onclick=lockUp}
  $('#out').onclick=async()=>{try{await api('/api/sucursal/salir',{})}catch(e){}logout()};
 }
 
@@ -592,6 +622,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-12-bloqueo',fecha:'2026-12-12T17:45:00Z',titulo:'Novedad: PIN y bloqueo automático',texto:'Tu app ahora se bloquea sola y te pide tu PIN al volver, igual que la app de los clientes. Elige el tiempo en Cuenta > Bloqueo de la app (Nunca, 30 segundos, 1, 5 o 15 minutos) o toca "Bloquear ahora".\n\nLa primera vez tendrás que entrar de nuevo con tu teléfono y tu PIN.'},
  {id:'app-2026-12-12-actualizar',fecha:'2026-12-12T17:00:00Z',titulo:'Novedad: botón para actualizar la app',texto:'Arriba a la derecha hay un botón ↻. Tócalo y confirma con un segundo toque para buscar una actualización cuando quieras.'},
  {id:'app-2026-12-12-cobros',fecha:'2026-12-12T16:30:00Z',titulo:'Novedad: cobros, cargos por cambio y remesas',texto:'Ahora puedes cobrar los pedidos de tus clientes y los envíos con Zelle, PayPal, Efectivo USD, Efectivo CUP o Transferencia CUP.\n\nEn Cuenta > Cargos por cambio pones tu % de efectivo USD y la tasa a la que compras el Zelle, y decides si se lo cobras al cliente (sale como línea en su factura).\n\nEn Cuenta > Mi cuenta con el dueño ves tu saldo y registras las remesas que le envías (Zelle, PayPal o Transferencia CUP). El dueño las confirma y te llega un aviso.'}
 ];
@@ -663,8 +694,21 @@ function show(){
  window.scrollTo(0,0);
 }
 addEventListener('hashchange',show);
-addEventListener('visibilitychange',()=>{if(!document.hidden&&token)refresh()});
+$('#lkb').onclick=tryUnlock;
+$('#lkp').onkeydown=e=>{if(e.key==='Enter')tryUnlock()};
+$('#lkx').onclick=async()=>{try{await api('/api/sucursal/salir',{})}catch(e){}logout()};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)return stamp();
+ if(locked)return;
+ if(needLock())return lockUp();
+ stamp();if(token)refresh();
+});
+addEventListener('pagehide',stamp);
+setInterval(()=>{if(!document.hidden)stamp()},5000);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* sesiones anteriores a esta versión no tienen PIN guardado en el teléfono */
+if(token&&canLock&&lockSecs()&&!read('suc-lock')){['suc-ficha','suc-yo'].forEach(k=>write(k,null));token=null;me=null}
+if(needLock())lockUp();
 show();if(token)refresh();
 
 /* Primera letra en mayúscula en los textos de la pantalla */
