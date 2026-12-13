@@ -33,6 +33,7 @@ input,select,textarea{width:100%;font:inherit;font-size:17px;padding:13px;border
 .card{background:var(--card);border:1px solid var(--edge);border-radius:18px;box-shadow:var(--shadow);padding:14px 16px;margin:0 0 11px}
 .card small,.card span.s{display:block;color:var(--muted);font-size:13px}
 button.card{text-align:left;font-weight:400;margin:0 0 11px;display:block}
+.acc{margin:10px 0;border:1px solid var(--line2);border-radius:16px;padding:0 14px;background:var(--card)}.acc>summary{cursor:pointer;font-weight:700;font-size:16px;padding:14px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}.acc>summary::-webkit-details-marker{display:none}.acc>summary::after{content:'▾';color:var(--muted);transition:transform .2s}.acc[open]>summary::after{transform:rotate(180deg)}.acc[open]{padding-bottom:12px}
 .sp{display:flex;gap:4px;padding:5px;border-radius:16px;background:var(--b2);margin:0 0 10px}.sp button{flex:1;min-width:0;margin:0;padding:8px 2px;font-size:13px;background:transparent;border-color:transparent;box-shadow:none}.sp button.on{background:linear-gradient(180deg,var(--pk),var(--pk-d));color:#fff}
 .rs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rs div{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:11px 13px;min-width:0}.rs span{display:block;font-size:12px;color:var(--muted)}.rs b{display:block;font-size:18px;overflow-wrap:anywhere}.rs small{display:block;font-size:12px;color:var(--muted)}.rs div:nth-child(3){border-color:var(--pk)}
 .hg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.hg a{display:block;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:12px 14px;color:inherit;text-decoration:none;min-width:0}.hg a span{display:block;font-size:12px;color:var(--muted)}.hg a b{display:block;font:700 24px Georgia,serif;font-variant-numeric:tabular-nums;margin-top:2px}.hg a small{display:block;font-size:12px;color:var(--muted)}.hg a.al{border-color:var(--pk);background:var(--pk-soft)}
@@ -104,7 +105,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v44';
+const APP_VER='v45';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -590,21 +591,22 @@ function orderForm(id){
 }
 
 /* ---------- cuenta ---------- */
+let accOpen=['cta'];
 function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
  <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc(me.provincias.join(', ')||'ninguna todavía')}</small></div>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
- <h3>Mi cuenta con el dueño</h3><div class="card" id="ctn"><small>Cargando…</small></div>
- <button class="pri" id="rmb">Registrar una remesa al dueño</button><div id="rmf"></div><div id="rml"></div>
- <h3>Cargos por cambio</h3><div class="card" id="crg"><small>Cargando…</small></div>
- <h3>Tasa de cambio</h3><div class="card"><small>Cuántos CUP vale 1 USD en tu provincia. La ven tus clientes en sus pagos.</small>
+ <details class="acc" data-ac="cta"${accOpen.includes('cta')?' open':''}><summary>Mi cuenta con el dueño</summary><div class="card" id="ctn"><small>Cargando…</small></div>
+ <button class="pri" id="rmb">Registrar una remesa al dueño</button><div id="rmf"></div><div id="rml"></div></details>
+ <details class="acc" data-ac="cam"${accOpen.includes('cam')?' open':''}><summary>Cargos por cambio y tasa</summary><h4 style="margin:8px 0 4px">Cargos por cambio</h4><div class="card" id="crg"><small>Cargando…</small></div>
+ <h4 style="margin:12px 0 4px">Tasa de cambio</h4><div class="card"><small>Cuántos CUP vale 1 USD en tu provincia. La ven tus clientes en sus pagos.</small>
  <label for="tsa">1 USD =</label><input id="tsa" inputmode="decimal" placeholder="Ej. 410" value="${me.tasa?esc(String(me.tasa)):''}"><button class="pri" id="tsg">Guardar tasa</button>
- <small id="tsf">${me.tasaFecha?'Actualizada '+esc(new Date(me.tasaFecha).toLocaleDateString('es',{day:'numeric',month:'long'})):'Aún no has puesto tu tasa.'}</small></div>
- <h3>Personalización</h3><a class="card" href="#estilo" style="display:block;text-decoration:none;color:inherit"><small>Tema, color, fondo y letra</small><b>Personalizar mi app</b></a>
- ${canLock?`<h3>Bloqueo de la app</h3><label for="lk">Pedir mi PIN cuando vuelvo a la app</label><select id="lk">${[[0,'Nunca'],[30,'A los 30 segundos'],[60,'Al minuto'],[300,'A los 5 minutos'],[900,'A los 15 minutos']].map(([v,t])=>`<option value="${v}" ${v===lockSecs()?'selected':''}>${t}</option>`).join('')}</select><button id="lnow" style="margin-top:10px">Bloquear ahora</button>`:''}
- <h3>Cambiar mi PIN</h3><form id="fp"><label for="pa">PIN actual</label><input id="pa" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+ <small id="tsf">${me.tasaFecha?'Actualizada '+esc(new Date(me.tasaFecha).toLocaleDateString('es',{day:'numeric',month:'long'})):'Aún no has puesto tu tasa.'}</small></div></details>
+ <details class="acc" data-ac="seg"${accOpen.includes('seg')?' open':''}><summary>Personalización y seguridad</summary><h4 style="margin:8px 0 4px">Personalización</h4><a class="card" href="#estilo" style="display:block;text-decoration:none;color:inherit"><small>Tema, color, fondo y letra</small><b>Personalizar mi app</b></a>
+ ${canLock?`<h4 style="margin:14px 0 4px">Bloqueo de la app</h4><label for="lk">Pedir mi PIN cuando vuelvo a la app</label><select id="lk">${[[0,'Nunca'],[30,'A los 30 segundos'],[60,'Al minuto'],[300,'A los 5 minutos'],[900,'A los 15 minutos']].map(([v,t])=>`<option value="${v}" ${v===lockSecs()?'selected':''}>${t}</option>`).join('')}</select><button id="lnow" style="margin-top:10px">Bloquear ahora</button>`:''}
+ <h4 style="margin:14px 0 4px">Cambiar mi PIN</h4><form id="fp"><label for="pa">PIN actual</label><input id="pa" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
  <label for="pn">PIN nuevo (6 números)</label><input id="pn" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
- <button class="pri" type="submit">Cambiar PIN</button></form>
+ <button class="pri" type="submit">Cambiar PIN</button></form></details>
  <button id="out" class="bad" style="margin-top:22px">Salir</button>
  <p class="muted center" style="margin-top:18px">Versión ${APP_VER}</p><button id="upd">Buscar actualización</button>${offline?'<p class="muted center">Sin conexión: mostrando lo último guardado.</p>':''}`;
  const mt=r=>r.metodo==='Transferencia CUP'?cupT(r.monto)+' a '+r.tasa+' ('+usdT(r.usd)+')':usdT(r.usd);
@@ -649,6 +651,7 @@ function accountView(){
  $('#tsg').onclick=async()=>{try{const d=await api('/api/sucursal/tasa',{tasa:$('#tsa').value});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;write('suc-yo',me);say('Tasa guardada.');accountView()}catch(err){say(err.message)}};
  $('#fp').onsubmit=async e=>{e.preventDefault();try{await api('/api/sucursal/pin',{actual:$('#pa').value,nuevo:$('#pn').value});await setLock($('#pn').value.trim());say('PIN cambiado.');$('#pa').value=$('#pn').value=''}catch(err){say(err.message)}};
  $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
+ app.querySelectorAll('details[data-ac]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.ac;accOpen=accOpen.filter(x=>x!==k);if(d.open)accOpen.push(k)});
  if($('#lk')){$('#lk').onchange=e=>{write('suc-bloqueo',+e.target.value);say('Listo. Se aplicará la próxima vez que salgas.')};$('#lnow').onclick=lockUp}
  $('#out').onclick=async()=>{try{await api('/api/sucursal/salir',{})}catch(e){}logout()};
 }
@@ -668,6 +671,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-12-cuenta',fecha:'2026-12-12T23:00:00Z',titulo:'Novedad: tu pestaña Cuenta, más ordenada',texto:'Ahora Cuenta tiene secciones que se abren y se cierran: tu cuenta con el dueño, cargos y tasa de cambio, y personalización y seguridad. Así hay menos que deslizar.'},
  {id:'app-2026-12-12-resumen',fecha:'2026-12-12T22:00:00Z',titulo:'Novedad: resumen de tu negocio en Inicio',texto:'En Inicio ahora ves un resumen con lo facturado, lo cobrado, tu ganancia, las libras y los pedidos cobrados. Cambia entre Hoy, 7 días, Mes, Año y Todo.'},
  {id:'app-2026-12-12-corregir',fecha:'2026-12-12T21:00:00Z',titulo:'Novedad: el dueño puede corregir envíos y cobros',texto:'Si un envío o un cobro se registró por error, el dueño también puede anularlo desde su app y tu saldo se corrige solo. Tú sigues pudiendo anular los tuyos.'},
  {id:'app-2026-12-12-votos',fecha:'2026-12-12T20:00:00Z',titulo:'Novedad: responde los avisos del dueño',texto:'En los avisos del dueño ahora puedes marcarlos como leídos o votar 👍 o 👎. Si quieres, puedes enviarle una sugerencia o hablar con él por la app, WhatsApp, SMS, llamada o correo. No es obligatorio: puedes votar y ya.'},
