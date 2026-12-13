@@ -97,7 +97,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v37';
+const APP_VER='v38';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -393,7 +393,7 @@ async function sheetView(i){
  const x=facts[i];
  if(!x){location.hash='#facturas';return}
  app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p><div id="sh"><p class="muted center">Preparando factura…</p></div>
- <button class="pri" id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button><a class="btn" href="#facturas">Volver a facturas</a>`;
+ <a class="btn pri" id="shp" href="#fac-${esc(x.cliente)}.${encodeURIComponent(x.f.numero)}">${x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado?'Registrar un pago':'Ver pagos y detalle'}</a><button id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button><a class="btn" href="#facturas">Volver a facturas</a>`;
  let cv;try{cv=await drawFactura(x)}catch(e){$('#sh').innerHTML='<div class="card">No se pudo dibujar la factura.</div>';return}
  if(location.hash!=='#factura-'+i)return;
  cv.style.cssText='width:100%;height:auto;border-radius:14px;border:1px solid #e7e3ea';$('#sh').innerHTML='';$('#sh').appendChild(cv);
@@ -410,7 +410,7 @@ async function sheetView(i){
 function invoiceView(ref){
  const [id,n]=ref.split('.'),c=clients.find(x=>x.id===id);
  const draw=d=>{
-  const p=(d.pedidos||[])[+n];
+  const lista=d.pedidos||[],p=/^\d+$/.test(n)?lista[+n]:lista.find(q=>(q.factura&&q.factura.numero===n)||(q.envio&&q.envio.numero===n));
   if(!c||!p){app.innerHTML='<div class="card">No encontré ese pedido.</div><a class="btn" href="#clientes">Volver</a>';return}
   const box=(f,t)=>f?`<div class="card"><h4 style="margin:0 0 6px">${t} ${esc(f.numero)}${f.anulada?' (anulada)':''}</h4><small>${esc(f.fecha)} · ${esc(f.estado||'')}</small>
    ${(f.lineas||[]).map(l=>`<div class="row" style="margin-top:8px"><div>${esc(l.texto)}${l.detalle?`<small>${esc(l.detalle)}</small>`:''}</div><b>${esc(l.importe)}</b></div>`).join('')}
