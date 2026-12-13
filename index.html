@@ -96,7 +96,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v35';
+const APP_VER='v36';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
@@ -588,13 +588,18 @@ function ago(iso){
  if(d<7)return `Hace ${d} días`;
  return fdate(iso);
 }
+/* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
+const APP_NEWS=[
+ {id:'app-2026-12-12-cobros',fecha:'2026-12-12T16:30:00Z',titulo:'Novedad: cobros, cargos por cambio y remesas',texto:'Ahora puedes cobrar los pedidos de tus clientes y los envíos con Zelle, PayPal, Efectivo USD, Efectivo CUP o Transferencia CUP.\n\nEn Cuenta > Cargos por cambio pones tu % de efectivo USD y la tasa a la que compras el Zelle, y decides si se lo cobras al cliente (sale como línea en su factura).\n\nEn Cuenta > Mi cuenta con el dueño ves tu saldo y registras las remesas que le envías (Zelle, PayPal o Transferencia CUP). El dueño las confirma y te llega un aviso.'}
+];
+const allAvisos=()=>avisos.concat(APP_NEWS.map(a=>({...a,tipo:'sistema'}))).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
 const seen=()=>read('suc-avisos-vistos')||[];
-const unseen=()=>{const v=new Set(seen());return avisos.filter(a=>!v.has(a.id))};
+const unseen=()=>{const v=new Set(seen());return allAvisos().filter(a=>!v.has(a.id))};
 function noticesView(){
  const fresh=new Set(unseen().map(a=>a.id));
  app.innerHTML=`<h2>Avisos</h2>
- ${avisos.map(a=>`<div class="card ${fresh.has(a.id)?'fresh':''}">${a.tipo==='sistema'?'<span class="tagc">Automático</span><br>':''}<b>${esc(a.titulo)}</b><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:6px 0 0">${esc(a.texto)}</pre><small>${fresh.has(a.id)?'<b style="color:var(--pk-t)">Nuevo</b> · ':''}${ago(a.fecha)}</small></div>`).join('')||'<div class="card">Todavía no hay avisos. Aquí verás los mensajes del dueño y cuando se resuelvan tus pedidos.</div>'}`;
- write('suc-avisos-vistos',avisos.map(a=>a.id));
+ ${allAvisos().map(a=>`<div class="card ${fresh.has(a.id)?'fresh':''}">${a.tipo==='sistema'?'<span class="tagc">Automático</span><br>':''}<b>${esc(a.titulo)}</b><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:6px 0 0">${esc(a.texto)}</pre><small>${fresh.has(a.id)?'<b style="color:var(--pk-t)">Nuevo</b> · ':''}${ago(a.fecha)}</small></div>`).join('')||'<div class="card">Todavía no hay avisos. Aquí verás los mensajes del dueño y cuando se resuelvan tus pedidos.</div>'}`;
+ write('suc-avisos-vistos',allAvisos().map(a=>a.id));
  $('#na').hidden=true;
 }
 
