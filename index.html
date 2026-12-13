@@ -33,6 +33,8 @@ input,select,textarea{width:100%;font:inherit;font-size:17px;padding:13px;border
 .card{background:var(--card);border:1px solid var(--edge);border-radius:18px;box-shadow:var(--shadow);padding:14px 16px;margin:0 0 11px}
 .card small,.card span.s{display:block;color:var(--muted);font-size:13px}
 button.card{text-align:left;font-weight:400;margin:0 0 11px;display:block}
+.sp{display:flex;gap:4px;padding:5px;border-radius:16px;background:var(--b2);margin:0 0 10px}.sp button{flex:1;min-width:0;margin:0;padding:8px 2px;font-size:13px;background:transparent;border-color:transparent;box-shadow:none}.sp button.on{background:linear-gradient(180deg,var(--pk),var(--pk-d));color:#fff}
+.rs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rs div{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:11px 13px;min-width:0}.rs span{display:block;font-size:12px;color:var(--muted)}.rs b{display:block;font-size:18px;overflow-wrap:anywhere}.rs small{display:block;font-size:12px;color:var(--muted)}.rs div:nth-child(3){border-color:var(--pk)}
 .hg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.hg a{display:block;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:12px 14px;color:inherit;text-decoration:none;min-width:0}.hg a span{display:block;font-size:12px;color:var(--muted)}.hg a b{display:block;font:700 24px Georgia,serif;font-variant-numeric:tabular-nums;margin-top:2px}.hg a small{display:block;font-size:12px;color:var(--muted)}.hg a.al{border-color:var(--pk);background:var(--pk-soft)}
 .row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .row>:first-child{min-width:0;overflow-wrap:anywhere}
@@ -102,7 +104,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v43';
+const APP_VER='v44';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -121,7 +123,7 @@ async function api(path,body,method){
   return d;
  }catch(e){if(!e.status)e.message='Sin conexión. Revisa tu internet.';throw e}finally{clearTimeout(t)}
 }
-function logout(){unlock();['suc-lock','suc-activo','suc-fallos'].forEach(k=>write(k,null));token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs','suc-cuenta','suc-facturas'].forEach(k=>write(k,null));location.hash='';show()}
+function logout(){unlock();['suc-lock','suc-activo','suc-fallos'].forEach(k=>write(k,null));token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs','suc-cuenta','suc-facturas','suc-resumen','suc-resp'].forEach(k=>write(k,null));location.hash='';show()}
 /* bloqueo automático: pide el PIN al volver si pasó el tiempo elegido (igual que en la app de clientes) */
 let locked=false;
 const canLock=!!(window.crypto&&crypto.subtle);
@@ -222,11 +224,13 @@ function homeView(){
   ${tile('#cuenta','Saldo con el dueño',sal===null?'…':usdT(sal),rp?rp+' remesa'+(rp>1?'s':'')+' por confirmar':'Ver mi cuenta',false)}
   ${tile('#avisos','Avisos nuevos',nu,nu?'Sin leer':'Estás al día',nu>0)}
  </div>
+ ${resumenCard()}
  <h3>Para atender</h3>${items.join('')||'<div class="card">No tienes nada pendiente ahora mismo.</div>'}
  <h3>Accesos rápidos</h3>
  <a class="btn pri" href="#nuevo-cliente">Nuevo cliente</a><a class="btn" href="#clientes">Mis clientes (${clients.length})</a><a class="btn" href="#cuenta">Registrar una remesa</a>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}`;
- if(!homeView.busy&&Date.now()-(homeView.t||0)>30000){homeView.busy=1;homeView.t=Date.now();Promise.allSettled([loadFacts(),loadCuenta()]).then(()=>{homeView.busy=0;if(location.hash===''||location.hash==='#inicio')homeView()})}
+ app.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{resP=b.dataset.rp;write('suc-resp',resP);homeView()});
+ if(!homeView.busy&&Date.now()-(homeView.t||0)>30000){homeView.busy=1;homeView.t=Date.now();Promise.allSettled([loadFacts(),loadCuenta(),loadResumen()]).then(()=>{homeView.busy=0;if(location.hash===''||location.hash==='#inicio')homeView()})}
 }
 function solsView(){
  const list=sols.filter(s=>seg==='bandeja'?s.etapa==='bandeja':s.etapa!=='bandeja');
@@ -363,6 +367,16 @@ function wirePay(cid,e,p){
  if(p&&p.factura&&$('#pgp'))wirePayBox('p',p.factura.resta,async(m,v)=>{await api('/api/sucursal/cobro-pedido',{cliente:cid,pedido:p.factura.numero,metodo:m,aplicar:v});await done()});
 }
 let cuenta=read('suc-cuenta');
+let resumen=read('suc-resumen'),resP=read('suc-resp')||'dia';
+const hoyL=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function loadResumen(){const d=await api('/api/sucursal/resumen',{hoy:hoyL(),tz:new Date().getTimezoneOffset()});resumen=d.resumen;write('suc-resumen',resumen);return d}
+const PERIODOS=[['dia','Hoy'],['semana','7 días'],['mes','Mes'],['anio','Año'],['todo','Todo']];
+function resumenCard(){
+ const r=resumen&&resumen[resP];
+ const t=(a,b,c)=>`<div><span>${a}</span><b>${b}</b><small>${c||'&nbsp;'}</small></div>`;
+ return `<h3>Resumen</h3><div class="sp">${PERIODOS.map(([k,l])=>`<button data-rp="${k}" class="${k===resP?'on':''}">${l}</button>`).join('')}</div>
+ ${r?`<div class="rs">${t('Facturado en envíos',usdT(r.facturado),r.envios+' envío'+(r.envios===1?'':'s'))}${t('Cobrado de envíos',usdT(r.cobrado),'lo que ya te pagaron')}${t('Tu ganancia',usdT(r.ganancia),'en envíos')}${t('Libras',String(r.libras),'enviadas')}${t('Pedidos cobrados',usdT(r.cobrosPedido),r.nCobros+' cobro'+(r.nCobros===1?'':'s'))}</div>`:'<div class="card">Cargando tu resumen…</div>'}`;
+}
 async function loadCuenta(){const d=await api('/api/sucursal/cuenta');cuenta=d;write('suc-cuenta',d);return d}
 async function envioForm(id){
  const c=clients.find(x=>x.id===id);
@@ -654,6 +668,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-12-resumen',fecha:'2026-12-12T22:00:00Z',titulo:'Novedad: resumen de tu negocio en Inicio',texto:'En Inicio ahora ves un resumen con lo facturado, lo cobrado, tu ganancia, las libras y los pedidos cobrados. Cambia entre Hoy, 7 días, Mes, Año y Todo.'},
  {id:'app-2026-12-12-corregir',fecha:'2026-12-12T21:00:00Z',titulo:'Novedad: el dueño puede corregir envíos y cobros',texto:'Si un envío o un cobro se registró por error, el dueño también puede anularlo desde su app y tu saldo se corrige solo. Tú sigues pudiendo anular los tuyos.'},
  {id:'app-2026-12-12-votos',fecha:'2026-12-12T20:00:00Z',titulo:'Novedad: responde los avisos del dueño',texto:'En los avisos del dueño ahora puedes marcarlos como leídos o votar 👍 o 👎. Si quieres, puedes enviarle una sugerencia o hablar con él por la app, WhatsApp, SMS, llamada o correo. No es obligatorio: puedes votar y ya.'},
  {id:'app-2026-12-12-remesa-cuenta',fecha:'2026-12-12T18:30:00Z',titulo:'Novedad: a qué cuenta enviar tus remesas',texto:'Al registrar una remesa ahora ves la cuenta del dueño (Zelle, PayPal o transferencia) con un botón para copiarla. El dueño ve a qué cuenta dijiste que la enviaste y confirma que le llegó.'},
