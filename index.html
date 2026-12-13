@@ -105,7 +105,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v45';
+const APP_VER='v46';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -527,7 +527,7 @@ function clientView(id){
 }
 
 /* ---------- pedido para un cliente ---------- */
-const blankArt=()=>({nombre:'',enlace:'',tienda:'Amazon',otra:'',cantidad:'1',specs:[],menu:false,foto:''});
+const blankArt=()=>({nombre:'',enlace:'',tienda:'Amazon',otra:'',cantidad:'1',specs:[],menu:false,foto:'',spq:''});
 const SPECS=['Talla','Color','Modelo','Medida','Tamaño','Otras especificaciones'];
 const guessStore=u=>{const h=(String(u).match(/^(?:https?:\/\/)?([^\/?#\s]+)/i)||[])[1];if(!h)return '';const d=h.toLowerCase();
  if(/(^|\.)(amazon\.[a-z.]+|amzn\.[a-z]+|a\.co)$/.test(d))return 'Amazon';
@@ -551,6 +551,7 @@ function orderForm(id){
  if(!c){location.hash='#clientes';return}
  if(!form||form.id!==id)form={id,arts:[blankArt()],nota:'',notaSuc:''};
  const arts=form.arts;
+ arts.forEach(a=>{if(!a.spq&&specText(a))a.spq='si'});
  app.innerHTML=`<h2>Pedido para ${esc(c.nombre)}</h2><p class="muted">Se envía directo al dueño, sin pasar por tu bandeja.</p>
  ${arts.map((a,i)=>`<div class="card art"><h4>Artículo ${i+1}</h4>${arts.length>1?`<button class="rm" data-rm="${i}">Quitar</button>`:''}
  <label for="nm${i}">Nombre del artículo</label><input id="nm${i}" data-f="nombre" data-i="${i}" maxlength="120" autocomplete="off" value="${esc(a.nombre)}">
@@ -558,9 +559,11 @@ function orderForm(id){
  <div class="two"><div><label for="ti${i}">Tienda</label><select id="ti${i}" data-f="tienda" data-i="${i}">${STORES.map(t=>`<option ${t===a.tienda?'selected':''}>${t}</option>`).join('')}</select></div>
  <div><label for="ca${i}">Cantidad</label><input id="ca${i}" data-f="cantidad" data-i="${i}" inputmode="numeric" value="${esc(a.cantidad)}"></div></div>
  <div id="ot${i}" ${a.tienda==='Otra'?'':'hidden'}><label for="on${i}">Nombre de la tienda (opcional)</label><input id="on${i}" data-f="otra" data-i="${i}" maxlength="30" autocomplete="off" placeholder="Ej.: DokiDoki" value="${esc(a.otra||'')}"></div>
- ${a.specs.map((x,j)=>`<label for="sp${i}_${j}">${esc(x.k)}</label><div class="row" style="align-items:stretch"><input id="sp${i}_${j}" data-sp="${i}:${j}" maxlength="120" value="${esc(x.v)}" style="flex:1;min-width:0"><button data-sx="${i}:${j}" aria-label="Quitar ${esc(x.k)}" style="width:46px;margin:0;padding:0;color:#a32d22">✕</button></div>`).join('')}
+ <label>¿El artículo tiene especificaciones? <small>(talla, color, modelo…)</small></label>
+ <div class="seg" role="group" aria-label="¿Tiene especificaciones?"><button data-sq="${i}:si" class="${a.spq==='si'?'on':''}" aria-pressed="${a.spq==='si'}">Sí</button><button data-sq="${i}:no" class="${a.spq==='no'?'on':''}" aria-pressed="${a.spq==='no'}">No</button></div>
+ ${a.spq==='si'?`${a.specs.map((x,j)=>`<label for="sp${i}_${j}">${esc(x.k)}</label><div class="row" style="align-items:stretch"><input id="sp${i}_${j}" data-sp="${i}:${j}" maxlength="120" value="${esc(x.v)}" style="flex:1;min-width:0"><button data-sx="${i}:${j}" aria-label="Quitar ${esc(x.k)}" style="width:46px;margin:0;padding:0;color:#a32d22">✕</button></div>`).join('')}
  <button data-menu="${i}" aria-expanded="${a.menu}" style="background:var(--pk-soft);border:1px dashed var(--pk);box-shadow:none;color:var(--pk-d);font-size:14px">+ Añadir especificación</button>
- ${a.menu?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${SPECS.filter(k=>k==='Otras especificaciones'||!a.specs.some(x=>x.k===k)).map(k=>`<button data-pick="${i}:${esc(k)}" style="width:auto;margin:0;padding:8px 14px;font-size:14px;border-radius:20px">${esc(k)}</button>`).join('')}</div>`:''}
+ ${a.menu?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${SPECS.filter(k=>k==='Otras especificaciones'||!a.specs.some(x=>x.k===k)).map(k=>`<button data-pick="${i}:${esc(k)}" style="width:auto;margin:0;padding:8px 14px;font-size:14px;border-radius:20px">${esc(k)}</button>`).join('')}</div>`:''}`:''}
  ${a.foto?`<img class="thumb" src="${a.foto}" alt="Foto del artículo ${i+1}"><button data-nofoto="${i}">Quitar foto</button>`:`<label class="filebtn" for="fo${i}">Añadir una foto (opcional)</label><input id="fo${i}" data-foto="${i}" type="file" accept="image/*" hidden>`}</div>`).join('')}
  ${arts.length<10?'<button id="addart">+ Añadir otro artículo</button>':''}
  <label for="nota">Algo más del cliente (opcional)</label><textarea id="nota" rows="2" maxlength="600">${esc(form.nota)}</textarea>
@@ -573,6 +576,7 @@ function orderForm(id){
  app.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.sx.split(':');arts[+i].specs.splice(+j,1);orderForm(id)});
  app.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{const a=arts[+b.dataset.menu];a.menu=!a.menu;orderForm(id)});
  app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.pick.split(':');const a=arts[+i];a.specs.push({k,v:''});a.menu=false;orderForm(id);const l=document.querySelectorAll('.art')[+i].querySelectorAll('[data-sp]');l[l.length-1].focus()});
+ app.querySelectorAll('[data-sq]').forEach(b=>b.onclick=()=>{const [i,v]=b.dataset.sq.split(':'),a=arts[+i];a.spq=v;if(v==='no'){a.specs=[];a.menu=false}else if(!a.specs.length)a.menu=true;orderForm(id)});
  $('#nota').oninput=e=>{form.nota=e.target.value};$('#nsu').oninput=e=>{form.notaSuc=e.target.value};
  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{arts.splice(+b.dataset.rm,1);orderForm(id)});
  app.querySelectorAll('[data-nofoto]').forEach(b=>b.onclick=()=>{arts[+b.dataset.nofoto].foto='';orderForm(id)});
@@ -582,6 +586,8 @@ function orderForm(id){
   const list=arts.filter(a=>a.nombre.trim()||a.enlace.trim()||specText(a));
   if(!list.length)return say('Escribe el nombre de al menos un artículo.');
   if(list.some(a=>!a.nombre.trim()))return say('Ponle nombre a cada artículo.');
+  const q0=list.find(a=>!a.spq),q1=list.find(a=>a.spq==='si'&&!specText(a)),qa=q0||q1;
+  if(qa){const k=arts.indexOf(qa);document.querySelectorAll('.art')[k].scrollIntoView({block:'center',behavior:'smooth'});return say(q0?`Responde si el artículo ${k+1} tiene especificaciones (Sí o No).`:`Escribe las especificaciones del artículo ${k+1} o marca "No".`)}
   $('#send').disabled=true;$('#send').textContent='Enviando…';
   try{
    await api('/api/sucursal/solicitar',{cliente:id,articulos:list.map(a=>{let e=a.enlace.trim();if(e&&!/^https?:\/\//i.test(e))e='https://'+e;return {nombre:a.nombre.trim(),enlace:e,tienda:a.tienda,otra:a.tienda==='Otra'?a.otra.trim():'',cantidad:Math.max(1,parseInt(a.cantidad)||1),detalle:specText(a),foto:a.foto}}),nota:form.nota.trim(),notaSuc:form.notaSuc.trim()});
@@ -671,6 +677,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-13-specs',fecha:'2026-12-13T14:00:00Z',titulo:'Novedad: pregunta de especificaciones en los pedidos',texto:'Al hacer un pedido para un cliente, cada artículo pregunta si tiene especificaciones (talla, color, modelo…). Así no se nos pasa ningún detalle y el dueño no tiene que volver a preguntarte.'},
  {id:'app-2026-12-12-cuenta',fecha:'2026-12-12T23:00:00Z',titulo:'Novedad: tu pestaña Cuenta, más ordenada',texto:'Ahora Cuenta tiene secciones que se abren y se cierran: tu cuenta con el dueño, cargos y tasa de cambio, y personalización y seguridad. Así hay menos que deslizar.'},
  {id:'app-2026-12-12-resumen',fecha:'2026-12-12T22:00:00Z',titulo:'Novedad: resumen de tu negocio en Inicio',texto:'En Inicio ahora ves un resumen con lo facturado, lo cobrado, tu ganancia, las libras y los pedidos cobrados. Cambia entre Hoy, 7 días, Mes, Año y Todo.'},
  {id:'app-2026-12-12-corregir',fecha:'2026-12-12T21:00:00Z',titulo:'Novedad: el dueño puede corregir envíos y cobros',texto:'Si un envío o un cobro se registró por error, el dueño también puede anularlo desde su app y tu saldo se corrige solo. Tú sigues pudiendo anular los tuyos.'},
