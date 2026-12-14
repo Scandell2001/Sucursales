@@ -105,7 +105,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v52';
+const APP_VER='v53';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -424,7 +424,7 @@ function invoicesView(){
  const draw=()=>{
   const q=fq.trim().toLowerCase();
   const l=facts.map((x,i)=>({x,i})).filter(({x})=>(ftipo==='todas'||(ftipo==='pagar'?x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado:x.tipo===ftipo))&&(!q||(x.nombre+' '+x.f.numero).toLowerCase().includes(q)));
-  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':x.espera?'⏳ Por publicar':esc(x.f.estado||'')}</small></div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
+  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':x.espera?'⏳ Por publicar':esc(x.f.estado||'')}</small>${revTag(x)?`<small>${esc(revTag(x))}</small>`:''}</div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
  };
  app.innerHTML=`<h2>Facturas</h2><p class="muted">Todas las facturas de tus clientes. Ábrelas para enviarlas por WhatsApp o guardarlas.</p>
  <input id="fq" type="search" placeholder="Buscar cliente o número" value="${esc(fq)}">
@@ -526,10 +526,19 @@ async function petirAnular(x){
   };
  };
 }
+/* qué respondió el cliente a la factura de pedido */
+function revTag(x){
+ const f=x.f;if(x.tipo!=='pedido'||!f.revision||x.cancelado||x.espera)return '';
+ const r=f.respuesta;
+ if(!r)return '⏳ El cliente aún no la revisa';
+ if(!r.vigente)return '🔄 Cambió: el cliente debe revisarla otra vez';
+ return r.estado==='aceptada'?'✅ El cliente la aceptó':r.estado==='cambios'?'✏️ El cliente pide cambios':'⛔ El cliente la rechazó';
+}
 async function sheetView(i){
  const x=facts[i];
  if(!x){location.hash='#facturas';return}
  app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p>${x.espera&&!x.cancelado?`<div class="card" style="border:2px solid var(--gold,#c9a227)"><b>Esta factura espera tu revisión</b><small>El dueño ya le puso los precios. Tu cliente aún no la ve. Abajo están los totales con los cargos de tu Cuenta (los cambias en Cuenta > Cargos por cambio y tasa). Cuando estén bien, publícala.</small>${(x.f.opcionesPago||[]).map(o=>`<div class="row" style="margin-top:6px"><span>${esc(o.metodo)}${o.nota&&o.nota!=='Sin cargo'?`<small>${esc(o.nota)}</small>`:''}</span><b>${esc(o.total)}</b></div>`).join('')}<button class="pri wide" id="pubf" style="margin-top:12px">Publicar al cliente</button></div>`:''}
+ ${revTag(x)?`<div class="card"><b>${esc(revTag(x))}</b>${x.f.respuesta&&x.f.respuesta.vigente&&x.f.respuesta.mensaje?`<small>“${esc(x.f.respuesta.mensaje)}”</small>`:''}${x.f.respuesta&&x.f.respuesta.vigente&&x.f.respuesta.estado==='cambios'?'<small>El dueño recibe su petición y te avisa si cambia la factura.</small>':''}</div>`:''}
  <div id="sh"><p class="muted center">Preparando factura…</p></div>
  ${x.directo?'':`<a class="btn pri" id="shp" href="#fac-${esc(x.cliente)}.${encodeURIComponent(x.f.numero)}">${x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado?'Registrar un pago':'Ver pagos y detalle'}</a>`}<button id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button>${x.tipo==='envio'?'':'<button id="shx">Pedir al dueño que la anule</button><div id="shxb"></div>'}<a class="btn" href="#facturas">Volver a facturas</a>`;
  if(x.tipo!=='envio')petirAnular(x);
@@ -750,6 +759,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-14-revision',fecha:'2026-12-14T23:00:00Z',titulo:'Novedad: tus clientes aceptan o piden cambios',texto:'Ahora tus clientes pueden aceptar sus facturas de pedido, pedir cambios o rechazarlas. En Facturas ves el estado de cada una (aceptada, pide cambios, rechazada). Si rechaza, el dueño cancela el pedido. Si cambian artículos o precios después, el cliente debe revisarla otra vez.'},
  {id:'app-2026-12-14-publicar',fecha:'2026-12-14T21:00:00Z',titulo:'Novedad: tú publicas las facturas de pedido',texto:'Cuando el dueño apruebe un pedido y le ponga precios, la factura te llega primero a ti (en Inicio y en Facturas, marcada "Por publicar"). Ves el total con y sin cargos según cómo pague el cliente (Zelle o PayPal, efectivo USD, CUP) y, cuando todo esté bien, tocas "Publicar al cliente". Hasta entonces tu cliente no la ve. También te llegan así los pedidos de clientes que hicieron su solicitud por tu provincia.'},
  {id:'app-2026-12-14-mejoras',fecha:'2026-12-14T15:00:00Z',titulo:'Novedad: facturas completas y cobros automáticos',texto:'Las facturas ya no cortan los nombres de los artículos ni las notas: se ven completas. Las facturas de pedido de tus clientes ahora incluyen, solas, cómo pagar según los cobros que configuraste en Cuenta. Además, si el dueño cancela o borra un pedido, desaparece de tu panel y ya no cuenta como deuda. Tu nombre como responsable se muestra en el encabezado.'},
  {id:'app-2026-12-13-peticion',fecha:'2026-12-13T21:00:00Z',titulo:'Novedad: pedir que se anule una factura',texto:'En una factura de pedido ahora aparece "Pedir al dueño que la anule". Escribes el motivo y el dueño te responde aquí en Avisos.'},
