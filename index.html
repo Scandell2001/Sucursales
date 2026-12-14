@@ -105,7 +105,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v51';
+const APP_VER='v52';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -229,6 +229,7 @@ function homeView(){
  const np=pending().length,nu=unseen().length,sal=cuenta&&cuenta.reglas?cuenta.saldo:null,rp=cuenta&&cuenta.reglas?cuenta.remesasPendientes:0;
  const tile=(href,t,v,sub,al)=>`<a href="${href}"${al?' class="al"':''}><span>${t}</span><b>${v}</b><small>${sub||'&nbsp;'}</small></a>`;
  const items=[];
+ facts.filter(x=>x.espera&&!x.cancelado).slice(0,3).forEach(x=>items.push(`<a class="card" href="#factura-${facts.indexOf(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Factura por publicar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${esc(x.f.numero)} · aplica tus cargos y publícala</small></div><b>${esc(x.f.total)}</b></div></a>`));
  pending().slice(0,3).forEach(x=>items.push(`<a class="card" href="#sol-${esc(x.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Solicitud por revisar</span><div class="row"><b>${esc(cname(x))}</b><small>${x.articulos.length} artículo${x.articulos.length>1?'s':''}</small></div></a>`));
  const idx=x=>facts.indexOf(x);
  cobrar.slice(0,4).forEach(x=>items.push(`<a class="card" href="#factura-${idx(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Por cobrar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)}</small></div><b>${esc(x.f.resta)}</b></div></a>`));
@@ -423,7 +424,7 @@ function invoicesView(){
  const draw=()=>{
   const q=fq.trim().toLowerCase();
   const l=facts.map((x,i)=>({x,i})).filter(({x})=>(ftipo==='todas'||(ftipo==='pagar'?x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado:x.tipo===ftipo))&&(!q||(x.nombre+' '+x.f.numero).toLowerCase().includes(q)));
-  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':esc(x.f.estado||'')}</small></div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
+  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':x.espera?'⏳ Por publicar':esc(x.f.estado||'')}</small></div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
  };
  app.innerHTML=`<h2>Facturas</h2><p class="muted">Todas las facturas de tus clientes. Ábrelas para enviarlas por WhatsApp o guardarlas.</p>
  <input id="fq" type="search" placeholder="Buscar cliente o número" value="${esc(fq)}">
@@ -461,8 +462,8 @@ async function drawFactura(x){
  const itL=lines.map(l=>({t:wrapTxt(mg,l.texto,`600 32px ${F}`,730),d:l.detalle?wrapTxt(mg,l.detalle,`400 25px ${F}`,960):[]}));
  const itH=itL.reduce((a,l)=>a+96+(l.t.length-1)*40+Math.max(0,l.d.length-1)*32,0);
  const tasaL=f.tasa?wrapTxt(mg,f.tasa,`400 25px ${F}`,960):[],notaL=f.nota?wrapTxt(mg,f.nota,`italic 26px ${F}`,960):[];
- const cobL=(f.reglasCobro||[]).length&&f.resta&&f.resta!=='0.00 USD'?f.reglasCobro.flatMap(t=>wrapTxt(mg,t,`400 25px ${F}`,930)):[];
- const H=440+cargos.length*50+itH+rows.length*54+(f.totalCup?54:0)+(f.pagado?54:0)+(f.restaCup&&f.resta!=='0.00 USD'?48:0)+(tasaL.length?tasaL.length*32+18:0)+(notaL.length?notaL.length*34+18:0)+(cobL.length?cobL.length*32+86:0)+330;
+ const opL=(f.opcionesPago||[]).length&&f.resta&&f.resta!=='0.00 USD'?f.opcionesPago.map(o=>({m:o.metodo,t:o.total,n:o.nota&&o.nota!=='Sin cargo'?o.nota:''})):[];
+ const H=440+cargos.length*50+itH+rows.length*54+(f.totalCup?54:0)+(f.pagado?54:0)+(f.restaCup&&f.resta!=='0.00 USD'?48:0)+(tasaL.length?tasaL.length*32+18:0)+(notaL.length?notaL.length*34+18:0)+(opL.length?opL.length*(opL.some(o=>o.n)?62:40)+96:0)+330;
  const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d');g.scale(2,2);
  g.fillStyle='#fff';g.fillRect(0,0,W,H);
  g.fillStyle=col;g.fillRect(0,0,W,210);
@@ -494,10 +495,12 @@ async function drawFactura(x){
  if(debe&&f.restaCup){g.fillStyle='#55525b';g.font=`400 28px ${F}`;g.textAlign='right';g.fillText(f.restaCup,W-60,y);g.textAlign='left';y+=48}
  if(tasaL.length){g.fillStyle='#8a8790';g.font=`400 25px ${F}`;tasaL.forEach((t,k)=>g.fillText(t,60,y+14+k*32));y+=tasaL.length*32+18}
  if(notaL.length){g.fillStyle='#55525b';g.font=`italic 26px ${F}`;notaL.forEach((t,k)=>g.fillText(t,60,y+14+k*34));y+=notaL.length*34+18}
- if(cobL.length){
-  const bh=cobL.length*32+64;g.fillStyle=col;g.globalAlpha=.08;g.beginPath();g.roundRect(40,y,W-80,bh,16);g.fill();g.globalAlpha=1;
-  g.fillStyle='#1b1a1f';g.font=`700 26px ${F}`;g.fillText('Cómo pagar',60,y+40);
-  g.fillStyle='#55525b';g.font=`400 25px ${F}`;cobL.forEach((t,k)=>g.fillText(t,60,y+76+k*32));y+=bh+22;
+ if(opL.length){
+  const rh=opL.some(o=>o.n)?62:40,bh=opL.length*rh+70;g.fillStyle=col;g.globalAlpha=.08;g.beginPath();g.roundRect(40,y,W-80,bh,16);g.fill();g.globalAlpha=1;
+  g.fillStyle='#1b1a1f';g.font=`700 26px ${F}`;g.fillText('Tu total según cómo pagues',60,y+42);
+  opL.forEach((o,k)=>{const yy=y+84+k*rh;g.fillStyle='#1b1a1f';g.font=`600 27px ${F}`;g.textAlign='left';g.fillText(o.m,60,yy);g.textAlign='right';g.font=`700 27px ${F}`;g.fillText(o.t,W-60,yy);g.textAlign='left';
+   if(o.n){g.fillStyle='#8a8790';g.font=`400 22px ${F}`;g.fillText(o.n,60,yy+27)}});
+  y+=bh+22;
  }
  g.fillStyle='#8a8790';g.font=`400 24px ${F}`;g.fillText('Gracias por confiar en '+(me.nombre||'nosotros')+'.',60,H-50);
  g.fillStyle=col;g.fillRect(0,H-14,W,14);
@@ -526,9 +529,11 @@ async function petirAnular(x){
 async function sheetView(i){
  const x=facts[i];
  if(!x){location.hash='#facturas';return}
- app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p><div id="sh"><p class="muted center">Preparando factura…</p></div>
- <a class="btn pri" id="shp" href="#fac-${esc(x.cliente)}.${encodeURIComponent(x.f.numero)}">${x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado?'Registrar un pago':'Ver pagos y detalle'}</a><button id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button>${x.tipo==='envio'?'':'<button id="shx">Pedir al dueño que la anule</button><div id="shxb"></div>'}<a class="btn" href="#facturas">Volver a facturas</a>`;
+ app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p>${x.espera&&!x.cancelado?`<div class="card" style="border:2px solid var(--gold,#c9a227)"><b>Esta factura espera tu revisión</b><small>El dueño ya le puso los precios. Tu cliente aún no la ve. Abajo están los totales con los cargos de tu Cuenta (los cambias en Cuenta > Cargos por cambio y tasa). Cuando estén bien, publícala.</small>${(x.f.opcionesPago||[]).map(o=>`<div class="row" style="margin-top:6px"><span>${esc(o.metodo)}${o.nota&&o.nota!=='Sin cargo'?`<small>${esc(o.nota)}</small>`:''}</span><b>${esc(o.total)}</b></div>`).join('')}<button class="pri wide" id="pubf" style="margin-top:12px">Publicar al cliente</button></div>`:''}
+ <div id="sh"><p class="muted center">Preparando factura…</p></div>
+ ${x.directo?'':`<a class="btn pri" id="shp" href="#fac-${esc(x.cliente)}.${encodeURIComponent(x.f.numero)}">${x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado?'Registrar un pago':'Ver pagos y detalle'}</a>`}<button id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button>${x.tipo==='envio'?'':'<button id="shx">Pedir al dueño que la anule</button><div id="shxb"></div>'}<a class="btn" href="#facturas">Volver a facturas</a>`;
  if(x.tipo!=='envio')petirAnular(x);
+ if($('#pubf'))$('#pubf').onclick=async e=>{const b=e.target;b.disabled=true;try{await api('/api/sucursal/publicar-factura',{cliente:x.cliente,numero:x.f.numero});await loadFacts();say('Listo: tu cliente ya puede ver su factura.');location.hash='#facturas'}catch(err){b.disabled=false;say(err.message)}};
  let cv;try{cv=await drawFactura(x)}catch(e){$('#sh').innerHTML='<div class="card">No se pudo dibujar la factura.</div>';return}
  if(location.hash!=='#factura-'+i)return;
  cv.style.cssText='width:100%;height:auto;border-radius:14px;border:1px solid #e7e3ea';$('#sh').innerHTML='';$('#sh').appendChild(cv);
@@ -745,6 +750,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-14-publicar',fecha:'2026-12-14T21:00:00Z',titulo:'Novedad: tú publicas las facturas de pedido',texto:'Cuando el dueño apruebe un pedido y le ponga precios, la factura te llega primero a ti (en Inicio y en Facturas, marcada "Por publicar"). Ves el total con y sin cargos según cómo pague el cliente (Zelle o PayPal, efectivo USD, CUP) y, cuando todo esté bien, tocas "Publicar al cliente". Hasta entonces tu cliente no la ve. También te llegan así los pedidos de clientes que hicieron su solicitud por tu provincia.'},
  {id:'app-2026-12-14-mejoras',fecha:'2026-12-14T15:00:00Z',titulo:'Novedad: facturas completas y cobros automáticos',texto:'Las facturas ya no cortan los nombres de los artículos ni las notas: se ven completas. Las facturas de pedido de tus clientes ahora incluyen, solas, cómo pagar según los cobros que configuraste en Cuenta. Además, si el dueño cancela o borra un pedido, desaparece de tu panel y ya no cuenta como deuda. Tu nombre como responsable se muestra en el encabezado.'},
  {id:'app-2026-12-13-peticion',fecha:'2026-12-13T21:00:00Z',titulo:'Novedad: pedir que se anule una factura',texto:'En una factura de pedido ahora aparece "Pedir al dueño que la anule". Escribes el motivo y el dueño te responde aquí en Avisos.'},
  {id:'app-2026-12-13-panel',fecha:'2026-12-13T20:00:00Z',titulo:'Novedad: el icono de tu panel con tu logo',texto:'Ahora esta app también se puede instalar con tu logo y tu nombre en la pantalla de inicio. Abre la app con tu cuenta, borra el icono viejo y vuelve a instalarla desde el menú de Chrome con "Instalar app".'},
