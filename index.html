@@ -105,7 +105,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v50';
+const APP_VER='v51';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -184,7 +184,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefer
 function skin(){applyStyle();
  const lg=$('#lg'),L=me&&me.marca&&me.marca.logo;
  if(/^data:image\//.test(L||'')){if(!lg.classList.contains('img')||lg.firstChild.src!==L){lg.className='logo img';lg.innerHTML=`<img alt="" src="${esc(L)}">`}}else{lg.className='logo';lg.textContent=((me&&me.nombre)||'L').trim().charAt(0).toUpperCase()}
- $('#tt').firstChild.textContent=(me&&me.nombre)||"Leah's Store";$('#ts').textContent=me&&me.prueba?'SUCURSAL DE PRUEBA · nada de esto es real':(me&&me.marca&&me.marca.lema)||'Panel de la sucursal'}
+ $('#tt').firstChild.textContent=(me&&me.nombre)||"Leah's Store";$('#ts').textContent=me&&me.prueba?'SUCURSAL DE PRUEBA · nada de esto es real':[(me&&me.marca&&me.marca.responsable)?'Responsable: '+me.marca.responsable:'',(me&&me.marca&&me.marca.lema)||''].filter(Boolean).join(' · ')||'Panel de la sucursal'}
 async function refresh(loud){
  if(!token||busy)return;busy=true;
  try{
@@ -434,14 +434,36 @@ function invoicesView(){
  loadFacts().then(()=>{if(location.hash==='#facturas'&&$('#fl'))draw()}).catch(()=>{});
 }
 const loadImgSrc=u=>new Promise(r=>{if(!u)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u});
+/* parte un texto en líneas que caben en maxW (también corta palabras larguísimas); nada se pierde */
+function wrapTxt(g,text,font,maxW){
+ g.font=font;const out=[];
+ for(const par of String(text||'').slice(0,2000).split(/\r?\n/)){
+  let cur='';
+  for(const w of par.split(/\s+/).filter(Boolean)){
+   const t=cur?cur+' '+w:w;
+   if(g.measureText(t).width<=maxW){cur=t;continue}
+   if(cur)out.push(cur);
+   let rest=w;
+   while(g.measureText(rest).width>maxW&&rest.length>1){let k=rest.length;while(k>1&&g.measureText(rest.slice(0,k)).width>maxW)k--;out.push(rest.slice(0,k));rest=rest.slice(k)}
+   cur=rest;
+  }
+  out.push(cur);
+ }
+ return out.slice(0,40);
+}
 async function drawFactura(x){
  const f=x.f,col=(me.marca&&/^#[0-9a-f]{6}$/i.test(me.marca.color||''))?me.marca.color:'#d6336c',W=1080,SC=1;
  const logo=await loadImgSrc(me.marca&&/^data:image\//.test(me.marca.logo||'')?me.marca.logo:'');
  const lines=f.lineas||[],rows=f.cuentas||[];
  const cargos=f.cargos||[];
- const H=440+cargos.length*50+lines.length*96+rows.length*54+(f.totalCup?54:0)+(f.pagado?54:0)+(f.restaCup&&f.resta!=='0.00 USD'?48:0)+(f.tasa?50:0)+(f.nota?50:0)+330;
- const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d');g.scale(2,2);
  const F='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ const mg=document.createElement('canvas').getContext('2d');
+ const itL=lines.map(l=>({t:wrapTxt(mg,l.texto,`600 32px ${F}`,730),d:l.detalle?wrapTxt(mg,l.detalle,`400 25px ${F}`,960):[]}));
+ const itH=itL.reduce((a,l)=>a+96+(l.t.length-1)*40+Math.max(0,l.d.length-1)*32,0);
+ const tasaL=f.tasa?wrapTxt(mg,f.tasa,`400 25px ${F}`,960):[],notaL=f.nota?wrapTxt(mg,f.nota,`italic 26px ${F}`,960):[];
+ const cobL=(f.reglasCobro||[]).length&&f.resta&&f.resta!=='0.00 USD'?f.reglasCobro.flatMap(t=>wrapTxt(mg,t,`400 25px ${F}`,930)):[];
+ const H=440+cargos.length*50+itH+rows.length*54+(f.totalCup?54:0)+(f.pagado?54:0)+(f.restaCup&&f.resta!=='0.00 USD'?48:0)+(tasaL.length?tasaL.length*32+18:0)+(notaL.length?notaL.length*34+18:0)+(cobL.length?cobL.length*32+86:0)+330;
+ const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d');g.scale(2,2);
  g.fillStyle='#fff';g.fillRect(0,0,W,H);
  g.fillStyle=col;g.fillRect(0,0,W,210);
  let tx=60;
@@ -452,10 +474,13 @@ async function drawFactura(x){
  let y=270;
  g.fillStyle='#8a8790';g.font=`600 24px ${F}`;g.fillText('CLIENTE',60,y);g.fillStyle='#1b1a1f';g.font=`700 40px ${F}`;g.fillText(x.nombre||'Cliente',60,y+48);
  y+=110;g.strokeStyle='#e7e3ea';g.lineWidth=2;g.beginPath();g.moveTo(60,y);g.lineTo(W-60,y);g.stroke();y+=56;
- for(const l of lines){
-  g.fillStyle='#1b1a1f';g.font=`600 32px ${F}`;g.fillText(String(l.texto||'').slice(0,40),60,y);g.textAlign='right';g.font=`700 32px ${F}`;g.fillText(l.importe||'',W-60,y);g.textAlign='left';
-  if(l.detalle){g.fillStyle='#8a8790';g.font=`400 25px ${F}`;g.fillText(String(l.detalle).slice(0,60),60,y+34)}
-  y+=96;
+ for(let n=0;n<lines.length;n++){
+  const l=lines[n],L=itL[n];
+  g.fillStyle='#1b1a1f';g.font=`600 32px ${F}`;L.t.forEach((t,k)=>g.fillText(t,60,y+k*40));
+  g.textAlign='right';g.font=`700 32px ${F}`;g.fillText(l.importe||'',W-60,y);g.textAlign='left';
+  let yy=y+(L.t.length-1)*40;
+  g.fillStyle='#8a8790';g.font=`400 25px ${F}`;L.d.forEach((t,k)=>g.fillText(t,60,yy+34+k*32));
+  y+=96+(L.t.length-1)*40+Math.max(0,L.d.length-1)*32;
  }
  g.strokeStyle='#e7e3ea';g.beginPath();g.moveTo(60,y-30);g.lineTo(W-60,y-30);g.stroke();y+=16;
  for(const r of rows){g.fillStyle='#55525b';g.font=`400 29px ${F}`;g.fillText(r[0],60,y);g.textAlign='right';g.fillText(r[1],W-60,y);g.textAlign='left';y+=54}
@@ -467,8 +492,13 @@ async function drawFactura(x){
  const debe=f.resta&&f.resta!=='0.00 USD';
  g.fillStyle=debe?'#b3261e':'#2f7d4f';g.font=`700 36px ${F}`;g.fillText(debe?'Por pagar':'Pagada',60,y);if(debe){g.textAlign='right';g.fillText(f.resta,W-60,y);g.textAlign='left'}y+=50;
  if(debe&&f.restaCup){g.fillStyle='#55525b';g.font=`400 28px ${F}`;g.textAlign='right';g.fillText(f.restaCup,W-60,y);g.textAlign='left';y+=48}
- if(f.tasa){g.fillStyle='#8a8790';g.font=`400 25px ${F}`;g.fillText(f.tasa,60,y+14);y+=50}
- if(f.nota){g.fillStyle='#55525b';g.font=`italic 26px ${F}`;g.fillText(String(f.nota).slice(0,70),60,y+14);y+=50}
+ if(tasaL.length){g.fillStyle='#8a8790';g.font=`400 25px ${F}`;tasaL.forEach((t,k)=>g.fillText(t,60,y+14+k*32));y+=tasaL.length*32+18}
+ if(notaL.length){g.fillStyle='#55525b';g.font=`italic 26px ${F}`;notaL.forEach((t,k)=>g.fillText(t,60,y+14+k*34));y+=notaL.length*34+18}
+ if(cobL.length){
+  const bh=cobL.length*32+64;g.fillStyle=col;g.globalAlpha=.08;g.beginPath();g.roundRect(40,y,W-80,bh,16);g.fill();g.globalAlpha=1;
+  g.fillStyle='#1b1a1f';g.font=`700 26px ${F}`;g.fillText('Cómo pagar',60,y+40);
+  g.fillStyle='#55525b';g.font=`400 25px ${F}`;cobL.forEach((t,k)=>g.fillText(t,60,y+76+k*32));y+=bh+22;
+ }
  g.fillStyle='#8a8790';g.font=`400 24px ${F}`;g.fillText('Gracias por confiar en '+(me.nombre||'nosotros')+'.',60,H-50);
  g.fillStyle=col;g.fillRect(0,H-14,W,14);
  return cv;
@@ -715,6 +745,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-14-mejoras',fecha:'2026-12-14T15:00:00Z',titulo:'Novedad: facturas completas y cobros automáticos',texto:'Las facturas ya no cortan los nombres de los artículos ni las notas: se ven completas. Las facturas de pedido de tus clientes ahora incluyen, solas, cómo pagar según los cobros que configuraste en Cuenta. Además, si el dueño cancela o borra un pedido, desaparece de tu panel y ya no cuenta como deuda. Tu nombre como responsable se muestra en el encabezado.'},
  {id:'app-2026-12-13-peticion',fecha:'2026-12-13T21:00:00Z',titulo:'Novedad: pedir que se anule una factura',texto:'En una factura de pedido ahora aparece "Pedir al dueño que la anule". Escribes el motivo y el dueño te responde aquí en Avisos.'},
  {id:'app-2026-12-13-panel',fecha:'2026-12-13T20:00:00Z',titulo:'Novedad: el icono de tu panel con tu logo',texto:'Ahora esta app también se puede instalar con tu logo y tu nombre en la pantalla de inicio. Abre la app con tu cuenta, borra el icono viejo y vuelve a instalarla desde el menú de Chrome con "Instalar app".'},
  {id:'app-2026-12-13-pulido',fecha:'2026-12-13T19:00:00Z',titulo:'Novedad: la app quedó más pulida',texto:'Revisamos toda la app. Las fechas de solicitudes y facturas ahora salen en tu hora y siempre como día/mes/año, el contador de avisos nuevos se lee mejor, las casillas de texto tienen límites claros y la app aguanta mejor cuando algo llega incompleto. Si ves algo raro, avísale al dueño.'},
