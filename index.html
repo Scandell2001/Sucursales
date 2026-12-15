@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#111111">
 <title>Panel de sucursales</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" type="image/webp" href="icon-192.webp">
 <style>
 :root{--bg1:#fff;--bg2:#fbf1f5;--paper:#fff;--card:rgba(255,255,255,.9);--b1:#fff;--b2:#f1ecee;--line2:rgba(23,21,26,.15);--pk-t:var(--pk-d);--z:1;--pk:#d6336c;--pk-d:color-mix(in srgb,var(--pk),#000 30%);--pk-soft:color-mix(in srgb,var(--pk),#fff 88%);--ink:#17151a;--muted:#5f5c63;--edge:#fff;--shadow:0 0 0 1px rgba(23,21,26,.06),0 12px 26px -16px rgba(80,20,50,.4);color-scheme:light}
 *{box-sizing:border-box}
@@ -313,7 +313,7 @@ function homeView(){
  const np=pending().length,nu=unseen().length,sal=cuenta&&cuenta.reglas?cuenta.saldo:null,rp=cuenta&&cuenta.reglas?cuenta.remesasPendientes:0;
  const tile=(href,t,v,sub,al)=>`<a href="${href}"${al?' class="al"':''}><span>${t}</span><b>${v}</b><small>${sub||'&nbsp;'}</small></a>`;
  const items=[];
- facts.filter(x=>x.espera&&!x.cancelado).slice(0,3).forEach(x=>items.push(`<a class="card" href="#factura-${facts.indexOf(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Factura por publicar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${esc(x.f.numero)} · aplica tus cargos y publícala</small></div><b>${esc(x.f.total)}</b></div></a>`));
+ facts.filter(x=>x.espera&&!x.cancelado).slice(0,3).forEach(x=>items.push(`<a class="card" href="#factura-${facts.indexOf(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">${tardaX(x)?'⏰ ':''}Factura por publicar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${esc(x.f.numero)} · ${tardaX(x)?'tu cliente ya espera: '+esc(esperaTxt(x))+'. Publícala cuando puedas':'aplica tus cargos y publícala'}</small></div><b>${esc(x.f.total)}</b></div></a>`));
  pending().slice(0,3).forEach(x=>items.push(`<a class="card" href="#sol-${esc(x.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Solicitud por revisar</span><div class="row"><b>${esc(cname(x))}</b><small>${x.articulos.length} artículo${x.articulos.length>1?'s':''}</small></div></a>`));
  const idx=x=>facts.indexOf(x);
  cobrar.slice(0,4).forEach(x=>items.push(`<a class="card" href="#factura-${idx(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Por cobrar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)}</small></div><b>${esc(x.f.resta)}</b></div></a>`));
@@ -594,12 +594,20 @@ async function envioForm(id){
 }
 /* ---------- facturas de la sucursal: lista y factura dibujada con su marca ---------- */
 let facts=read('suc-facturas')||[],fq='',ftipo='todas';
-async function loadFacts(){const d=await api('/api/sucursal/facturas');facts=(d.facturas||[]).filter(x=>x&&x.f);write('suc-facturas',facts);return facts}
+/* desde cuándo espera cada factura por publicar (se anota la primera vez que la app la ve) */
+function esperaDe(x){const m=read('suc-espera')||{},k=x.cliente+'|'+x.f.numero;return m[k]?Date.parse(m[k]):0}
+function esperaTxt(x){const t=esperaDe(x);if(!t)return '';const h=Math.floor((Date.now()-t)/36e5);return h>=1?`Lleva ${h>=48?Math.floor(h/24)+' días':h+' h'} esperando`:'Llegó hace poco'}
+const ESPERA_LARGA=12*36e5;
+const tardaX=x=>x.espera&&!x.cancelado&&esperaDe(x)&&Date.now()-esperaDe(x)>=ESPERA_LARGA;
+async function loadFacts(){const d=await api('/api/sucursal/facturas');facts=(d.facturas||[]).filter(x=>x&&x.f);write('suc-facturas',facts);
+ const m=read('suc-espera')||{},nuevo={},now=new Date().toISOString();
+ facts.filter(x=>x.espera&&!x.cancelado).forEach(x=>{const k=x.cliente+'|'+x.f.numero;nuevo[k]=m[k]||now});
+ write('suc-espera',nuevo);return facts}
 function invoicesView(){
  const draw=()=>{
   const q=fq.trim().toLowerCase();
   const l=facts.map((x,i)=>({x,i})).filter(({x})=>(ftipo==='todas'||(ftipo==='pagar'?x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado:x.tipo===ftipo))&&(!q||(x.nombre+' '+x.f.numero).toLowerCase().includes(q)));
-  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':x.espera?'⏳ Por publicar':esc(x.f.estado||'')}</small>${revTag(x)?`<small>${esc(revTag(x))}</small>`:''}</div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
+  $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':x.espera?'⏳ Por publicar':esc(x.f.estado||'')}</small>${revTag(x)?`<small>${esc(revTag(x))}</small>`:''}${x.oculta?`<small>🙈 ${x.oculta==='quitado'?'Lo quitó de su lista':'Lo archivó'}</small>`:''}${tardaX(x)?`<small>⏰ ${esc(esperaTxt(x))}</small>`:''}</div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
  };
  app.innerHTML=`<h2>Facturas</h2><p class="muted">Todas las facturas de tus clientes. Ábrelas para enviarlas por WhatsApp o guardarlas.</p>
  <input id="fq" type="search" placeholder="Buscar cliente o número" value="${esc(fq)}">
@@ -713,6 +721,7 @@ async function sheetView(i){
  const x=facts[i];
  if(!x){location.hash='#facturas';return}
  app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p>${x.espera&&!x.cancelado?`<div class="card" style="border:2px solid var(--gold,#c9a227)"><b>Esta factura espera tu revisión</b><small>El dueño ya le puso los precios. Tu cliente aún no la ve. Abajo están los totales con los cargos de tu Cuenta (los cambias en Cuenta > Cargos por cambio y tasa). Cuando estén bien, publícala.</small>${(x.f.opcionesPago||[]).map(o=>`<div class="row" style="margin-top:6px"><span>${esc(o.metodo)}${o.nota&&o.nota!=='Sin cargo'?`<small>${esc(o.nota)}</small>`:''}</span><b>${esc(o.total)}</b></div>`).join('')}<button class="pri wide" id="pubf" style="margin-top:12px">Publicar al cliente</button></div>`:''}
+ ${x.oculta?`<div class="card"><small>🙈 Este cliente ${x.oculta==='quitado'?'quitó':'archivó'} este pedido de su lista. Tú lo sigues viendo aquí.</small></div>`:''}${tardaX(x)?`<div class="card" style="border:2px solid var(--gold,#c9a227)"><b>⏰ ${esc(esperaTxt(x))}</b><small>Tu cliente espera ver su factura. Revisa los cargos y publícala.</small></div>`:''}
  ${revTag(x)?`<div class="card"><b>${esc(revTag(x))}</b>${x.f.respuesta&&x.f.respuesta.vigente&&x.f.respuesta.mensaje?`<small>“${esc(x.f.respuesta.mensaje)}”</small>`:''}${x.f.respuesta&&x.f.respuesta.vigente&&x.f.respuesta.estado==='cambios'?'<small>El dueño recibe su petición y te avisa si cambia la factura.</small>':''}</div>`:''}
  <div id="sh"><p class="muted center">Preparando factura…</p></div>
  ${x.directo?'':`<a class="btn pri" id="shp" href="#fac-${esc(x.cliente)}.${encodeURIComponent(x.f.numero)}">${x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado?'Registrar un pago':'Ver pagos y detalle'}</a>`}<button id="shw">Enviar por WhatsApp</button><button id="shg">Guardar imagen</button>${x.tipo==='envio'?'':'<button id="shx">Pedir al dueño que la anule</button><div id="shxb"></div>'}<a class="btn" href="#facturas">Volver a facturas</a>`;
