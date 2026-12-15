@@ -119,7 +119,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='0.10.0 (beta)';
+const APP_VER='0.10.1 (beta)';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -995,6 +995,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-15-espera-oculto',fecha:'2026-12-15T23:00:00Z',titulo:'Facturas por publicar y pedidos ocultos',texto:'Si una factura lleva 12 horas o más esperando tu publicación, la app te lo recuerda con ⏰ en Inicio y en Facturas. También verás 🙈 cuando un cliente archive o quite un pedido de su lista (tú lo sigues viendo).'},
  {id:'app-2026-12-15-resumen-pago',fecha:'2026-12-15T21:00:00Z',titulo:'Novedad: el resumen de pago del cliente',texto:'Cuando un cliente avisa que pagó, ahora ves cuánto pagó por cada método y qué quiere hacer con lo que sobra o falta, en la misma factura. Al añadir una especificación a un artículo hay un botón ✅ para confirmarla. Tu app también pasa al número de versión 0.10.0 (beta).'},
  {id:'app-2026-12-15-cobro-msg',fecha:'2026-12-15T19:00:00Z',titulo:'Novedad: mensajes de cobro y comprobantes',texto:'En cada factura con saldo ahora hay botones para escribirle a tu cliente por WhatsApp o SMS con el total y los datos de pago de lo que eligió, y al guardar un pago puedes enviarle el comprobante. Pon tus cuentas y cambia las plantillas en Mi cuenta > Mensajes a mis clientes. Si tu cliente avisa que ya pagó, lo verás en su factura.'},
  {id:'app-2026-12-15-grupo',fecha:'2026-12-15T18:00:00Z',titulo:'Novedad: grupo de WhatsApp para tus clientes',texto:'En Mi cuenta > Grupo de WhatsApp pega el enlace de tu grupo. Tus clientes lo verán en su app y podrán pedírtelo; si varios lo piden, verás un solo aviso con el total.'},
