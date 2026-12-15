@@ -111,7 +111,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v56';
+const APP_VER='v57';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -767,10 +767,43 @@ function orderForm(id){
 
 /* ---------- cuenta ---------- */
 let accOpen=['cta'];
+/* comentarios y reportes: van directo al dueño, con tu nombre y teléfono */
+const REP_P='/api/sucursal/',REP_CAT=['Error','Sugerencia','Queja','Pregunta','Otra'],REP_ST={recibido:'Recibido',revision:'En revisión',resuelto:'Resuelto'};
+let repShot='',repLast='',repCat='',repTxt='';
+addEventListener('hashchange',()=>{const h=location.hash;if(h&&h!=='#cuenta'&&h!=='#reporte')repLast=h});
+function repShrink(file){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.72,d=c.toDataURL('image/jpeg',q);while(d.length>420000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q)}ok(d)};im.onerror=()=>no(new Error('No pude leer esa imagen.'));im.src=u})}
+const repDevice=()=>{const m=/\(([^)]*)\)/.exec(navigator.userAgent||'');return ((m?m[1]:'')+' · '+screen.width+'x'+screen.height).slice(0,120)};
+async function repView(){
+ let list=[];try{list=(await api(REP_P+'reportes')).reportes}catch(e){}
+ const fd=s=>{try{return new Date(s).toLocaleDateString('es',{day:'numeric',month:'short'})}catch(e){return ''}};
+ app.innerHTML=`<h2>Comentarios y reportes</h2>
+ <p class="muted">Cuéntanos un error, una idea, una queja o una pregunta. Lo recibe directamente el dueño y te responde aquí. Va con tu nombre y teléfono.</p>
+ <div class="seg" id="rpc">${REP_CAT.map(c=>`<button type="button" data-c="${c}" class="${repCat===c?'on':''}">${c}</button>`).join('')}</div>
+ <label for="rpt">Cuéntanos qué pasó o qué piensas</label><textarea id="rpt" rows="5" maxlength="1500">${esc(repTxt)}</textarea>
+ <label for="rpf">Captura de pantalla (opcional)</label><input id="rpf" type="file" accept="image/*"><div id="rpp">${repShot?`<img src="${repShot}" alt="Captura" style="max-width:100%;max-height:220px;border-radius:10px;margin-top:8px"><button type="button" id="rpx">Quitar captura</button>`:''}</div>
+ <p class="muted">Enviamos también la versión de tu app, tu dispositivo y la pantalla donde estabas. Puedes enviar hasta 5 al día.</p>
+ <button class="pri" id="rps" type="button">Enviar</button>
+ <h3>Mis reportes</h3>
+ ${list.map(r=>`<div class="card"><b>${esc(r.categoria)}</b> <small>${fd(r.fecha)} · ${esc(REP_ST[r.estado]||r.estado)}</small><p style="margin:6px 0;white-space:pre-wrap">${esc(r.texto)}</p>${r.resp?`<div class="note"><b>Respuesta</b><span style="display:block;white-space:pre-wrap">${esc(r.resp)}</span></div>${r.valor?`<small>Tu valoración: ${r.valor==='up'?'👍':'👎'}</small>`:`<small>¿Te sirvió la respuesta?</small><div class="seg"><button type="button" data-v="up:${esc(r.id)}">👍 Sí</button><button type="button" data-v="down:${esc(r.id)}">👎 No</button></div>`}`:''}</div>`).join('')||'<div class="card">Todavía no has enviado ninguno.</div>'}
+ <a class="btn" href="#cuenta">Volver a mi cuenta</a>`;
+ app.querySelectorAll('#rpc button').forEach(b=>b.onclick=()=>{repCat=b.dataset.c;app.querySelectorAll('#rpc button').forEach(x=>x.classList.toggle('on',x===b))});
+ $('#rpt').oninput=e=>{repTxt=e.target.value};
+ $('#rpf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{repShot=await repShrink(f);repTxt=$('#rpt').value;repView()}catch(er){say(er.message)}};
+ if($('#rpx'))$('#rpx').onclick=()=>{repShot='';repTxt=$('#rpt').value;repView()};
+ $('#rps').onclick=async()=>{
+  repTxt=$('#rpt').value;
+  if(!repCat)return say('Elige qué tipo de comentario es.');
+  if(repTxt.trim().length<5)return say('Cuéntanos un poco más.');
+  $('#rps').disabled=true;
+  try{await api(REP_P+'reporte',{categoria:repCat,texto:repTxt,captura:repShot,ver:APP_VER,dispositivo:repDevice(),pantalla:repLast||'#inicio'});repCat='';repTxt='';repShot='';say('¡Gracias! Lo recibimos y te responderemos aquí.');repView()}catch(er){$('#rps').disabled=false;say(er.message)}
+ };
+ app.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{const [v,id]=b.dataset.v.split(':');try{await api(REP_P+'reporte/valorar',{id,valor:v});repView()}catch(er){say(er.message)}});
+}
 function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
  <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc((me.provincias||[]).join(', ')||'ninguna todavía')}</small></div>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
+ <a class="btn" href="#reporte">Enviar un comentario o reporte</a>
  ${clientLink()?`<div class="card"><b>Enlace para mis clientes</b><small>Mándalo a tus clientes. Al abrirlo e instalar la app, saldrá con tu nombre y tu logo.</small><input id="clk" readonly value="${esc(clientLink())}" style="margin:8px 0"><button id="clc">Copiar enlace</button></div>`:''}
  <details class="acc" data-ac="cta"${accOpen.includes('cta')?' open':''}><summary>Mi cuenta con el dueño</summary><div class="card" id="ctn"><small>Cargando…</small></div>
  <button class="pri" id="rmb">Registrar una remesa al dueño</button><div id="rmf"></div><div id="rml"></div></details>
@@ -851,6 +884,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-14-reportes',fecha:'2026-12-15T04:30:00Z',titulo:'Novedad: comentarios y reportes',texto:'En Cuenta > Enviar un comentario o reporte puedes mandar al dueño un error, una sugerencia, una queja o una pregunta, con captura de pantalla si quieres. Ahí mismo ves su respuesta y el estado (Recibido, En revisión o Resuelto) y puedes valorarla con 👍 o 👎. Máximo 5 al día.'},
  {id:'app-2026-12-14-cumples',fecha:'2026-12-15T02:00:00Z',titulo:'Novedad: cumpleaños de tus clientes',texto:'Ahora puedes anotar el cumpleaños de cada cliente en Editar datos (día y mes; el año es opcional), y tus clientes también pueden ponerlo ellos en su cuenta. Te avisamos aquí 7 días antes, el día anterior y el mismo día. En Clientes > Cumpleaños ves quién cumple en el mes y lo felicitas por WhatsApp con un toque. Solo ves los cumpleaños de tus clientes.'},
  {id:'app-2026-12-14-cargos',fecha:'2026-12-15T01:00:00Z',titulo:'Novedad: % de cargo también en pesos y desglose en la factura',texto:'En Cuenta > Cargos ahora pones un % de cargo para Efectivo CUP y Tarjeta/Transferencia CUP, igual que para Efectivo USD, y las tasas de cambio están en una sección aparte. La factura calcula el total con la tasa y muestra el cargo como línea propia (por ejemplo "100 USD + cargo 10 %: 10 USD"). Además, tus clientes eligen cómo van a pagar al hacer el pedido y su factura solo muestra esos métodos; lo ves en cada solicitud.'},
  {id:'app-2026-12-14-conexion',fecha:'2026-12-14T23:30:00Z',titulo:'Novedad: aviso de falta de conexión',texto:'Si te quedas sin internet aparece una franja arriba con el botón Reconectar. Sin conexión puedes ver lo último guardado, pero no hacer cambios. Además, el dueño puede eliminar clientes de la sucursal avisándote el motivo.'},
@@ -970,7 +1004,7 @@ function show(){
  $('#top').hidden=false;$('#tabs').hidden=false;skin();
  const h=location.hash.slice(1)||'inicio';
  const [k,id]=[h.split('-')[0],h.slice(h.indexOf('-')+1)];
- tab=h==='inicio'?'inicio':h==='cumples'?'clientes':['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='facturas'||k==='factura'?'facturas':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
+ tab=h==='inicio'?'inicio':h==='cumples'?'clientes':['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='facturas'||k==='factura'?'facturas':h==='cuenta'||h==='estilo'||h==='reporte'?'cuenta':h==='avisos'?'avisos':'solicitudes';
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  const n=pending().length;$('#nb').hidden=!n;$('#nb').textContent=n;
  const nu=h==='avisos'?0:unseen().length;$('#na').hidden=!nu;$('#na').textContent=nu;
@@ -986,6 +1020,7 @@ function show(){
  else if(k==='editar')clientForm(clients.find(x=>x.id===id)||null);
  else if(k==='pedido')orderForm(id);
  else if(h==='cuenta')accountView();
+ else if(h==='reporte')repView();
  else if(h==='estilo')styleView();
  else if(h==='avisos')noticesView();
  else if(k==='sol')solView(id);
