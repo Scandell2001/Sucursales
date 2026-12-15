@@ -111,7 +111,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v54';
+const APP_VER='v55';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -344,7 +344,7 @@ function solView(id){
   ${a.foto&&a.foto.startsWith('data:image/jpeg;base64,')?`<img class="thumb" src="${a.foto}" alt="Foto del artículo ${i+1}">`:a.foto?'<small>Con foto</small>':''}</div>`}).join('');
  app.innerHTML=`<h2>${esc(cname(s))}</h2>
  <div class="card"><div class="row"><div><small>${esc(s.clienteTel)} · ${esc(s.provincia)}</small><small>${fdate(s.fecha)}</small></div><span class="chip ${c}">${t}</span></div>
- ${s.nota?`<p class="note" style="margin:10px 0 0">${esc(s.nota)}</p>`:''}${s.motivo?`<p class="note" style="margin:10px 0 0">Motivo: ${esc(s.motivo)}</p>`:''}${s.notaSuc?`<small style="margin-top:8px">Tu nota: ${esc(s.notaSuc)}</small>`:''}</div>
+ ${(s.metodos||[]).length?`<p class="muted" style="margin:10px 0 0">Pagará con: ${s.metodos.map(esc).join(', ')}</p>`:''}${s.nota?`<p class="note" style="margin:10px 0 0">${esc(s.nota)}</p>`:''}${s.motivo?`<p class="note" style="margin:10px 0 0">Motivo: ${esc(s.motivo)}</p>`:''}${s.notaSuc?`<small style="margin-top:8px">Tu nota: ${esc(s.notaSuc)}</small>`:''}</div>
  ${arts}
  ${s.etapa==='bandeja'?`<label for="ns">Nota para el dueño (opcional)</label><textarea id="ns" rows="2" maxlength="400" placeholder="Ej.: cliente de confianza, paga por Zelle"></textarea>
  <button class="pri" id="fw">Reenviar al dueño</button>
@@ -419,8 +419,9 @@ function calcPagoUI(cu,m,ap){
  if(K==='usd_efectivo'){const f=1+r.pct/100,dar=r.cobrar?Math.round(ap*f):ap,neto=Math.min(ap,Math.round(dar/f));return {txt:usdT(dar),cargo:dar>ap?'Incluye '+usdT(dar-ap)+' de cargo por cambio ('+r.pct+' %).':'',absorbe:ap-neto>1?ap-neto:0}}
  const ref=cu.tasa||0,compra=r.tasa||ref;
  if(!compra)return {txt:'Falta tu tasa de cambio (en Cuenta).',cargo:'',absorbe:0,err:1};
- const base=ref||compra,dar=Math.round(ap/100*(r.cobrar?compra:base)),neto=Math.min(ap,Math.round(dar/compra*100)),ab=ap-neto;
- return {txt:cupT(dar),cargo:r.cobrar&&compra>base?'Incluye '+cupT(ap/100*(compra-base))+' de diferencia de cambio.':'',absorbe:ab>1?ab:0};
+ const base=ref||compra,bc=Math.round(ap/100*(r.cobrar?compra:base)),pc=r.cobrar?Math.round(bc*(r.pct||0)/100):0,dar=bc+pc,neto=Math.min(ap,Math.round(dar/(compra*(1+(r.pct||0)/100))*100)),ab=ap-neto;
+ const cg=[r.cobrar&&compra>base?'Incluye '+cupT(ap/100*(compra-base))+' de diferencia de cambio.':'',pc>0?'Incluye '+cupT(pc)+' de cargo ('+r.pct+' %).':''].filter(Boolean).join(' ');
+ return {txt:cupT(dar),cargo:cg,absorbe:ab>1?ab:0};
 }
 const payBox=(titulo,resta,id)=>`<div class="card"><h4 style="margin:0 0 6px">${titulo}</h4>
  <label for="pm${id}">Forma de pago</label><select id="pm${id}">${METODOS.map(m=>`<option>${m}</option>`).join('')}</select>
@@ -538,7 +539,7 @@ async function drawFactura(x){
  const itL=lines.map(l=>({t:wrapTxt(mg,l.texto,`600 32px ${F}`,730),d:l.detalle?wrapTxt(mg,l.detalle,`400 25px ${F}`,960):[]}));
  const itH=itL.reduce((a,l)=>a+96+(l.t.length-1)*40+Math.max(0,l.d.length-1)*32,0);
  const tasaL=f.tasa?wrapTxt(mg,f.tasa,`400 25px ${F}`,960):[],notaL=f.nota?wrapTxt(mg,f.nota,`italic 26px ${F}`,960):[];
- const opL=(f.opcionesPago||[]).length&&f.resta&&f.resta!=='0.00 USD'?f.opcionesPago.map(o=>({m:o.metodo,t:o.total,n:o.nota&&o.nota!=='Sin cargo'?o.nota:''})):[];
+ const opL=(f.opcionesPago||[]).length&&f.resta&&f.resta!=='0.00 USD'?f.opcionesPago.map(o=>({m:o.metodo,t:o.total,n:o.cargoMonto?o.base+' + cargo '+o.cargoPct+': '+o.cargoMonto:(o.nota&&o.nota!=='Sin cargo'?o.nota:'')})):[];
  const H=440+cargos.length*50+itH+rows.length*54+(f.totalCup?54:0)+(f.pagado?54:0)+(f.restaCup&&f.resta!=='0.00 USD'?48:0)+(tasaL.length?tasaL.length*32+18:0)+(notaL.length?notaL.length*34+18:0)+(opL.length?opL.length*(opL.some(o=>o.n)?62:40)+96:0)+330;
  const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d');g.scale(2,2);
  g.fillStyle='#fff';g.fillRect(0,0,W,H);
@@ -786,12 +787,15 @@ function accountView(){
   $('#rml').innerHTML=(d.remesas||[]).length?`<h4 style="margin:14px 0 6px">Mis remesas</h4>${d.remesas.slice(0,12).map(r=>`<div class="card"><div class="row"><div><b>${esc(r.metodo)}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}${r.motivo?`<small>${esc(r.motivo)}</small>`:''}</div><div style="text-align:right"><b>${esc(mt(r))}</b><small>${esc(r.estado)}</small></div></div>${r.estado==='pendiente'?`<button data-ra="${esc(r.id)}" style="margin-top:8px">Cancelar esta remesa</button>`:''}</div>`).join('')}`:'';
   app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{try{await api('/api/sucursal/remesa/anular',{id:b.dataset.ra});say('Remesa cancelada.');pintaCta(await loadCuenta())}catch(err){say(err.message)}});
   const r=d.reglas,sw=(k,v)=>`<label style="display:flex;gap:10px;align-items:center;margin-top:4px;padding:8px 0;font-size:14px"><input type="checkbox" id="${k}" ${v?'checked':''} style="width:22px;height:22px;flex:none;margin:0"> Cobrar este cargo a mi cliente</label>`;
-  $('#crg').innerHTML=`<small>Lo que te cuesta cambiar lo que cobras por Zelle o PayPal. Zelle y PayPal no llevan cargo.</small>
+  $('#crg').innerHTML=`<h4 style="margin:0 0 4px">Tasas de cambio del USD</h4><small>A cuántos CUP cobras 1 USD cuando el cliente paga en pesos. Si lo dejas vacío se usa tu tasa de Cuenta.</small>
+  <label for="cg2">Efectivo CUP: CUP por 1 USD</label><input id="cg2" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 410'))}" value="${r.cup_efectivo.tasa||''}">
+  <label for="cg3">Tarjeta / Transferencia CUP: CUP por 1 USD</label><input id="cg3" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 415'))}" value="${r.cup_transf.tasa||''}">
+  <h4 style="margin:16px 0 4px">Cargo extra de la sucursal (%)</h4><small>Lo que te cuesta cambiar lo que cobras por Zelle o PayPal. Se calcula sobre el total ya convertido y sale en la factura como una línea aparte. Zelle y PayPal no llevan cargo.</small>
   <label for="cg1">Efectivo USD: cargo (%)</label><input id="cg1" inputmode="decimal" value="${esc(String(r.usd_efectivo.pct))}">${sw('cg1c',r.usd_efectivo.cobrar)}
-  <label for="cg2">Efectivo CUP: tasa a la que compras el Zelle (CUP por 1 USD)</label><input id="cg2" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 410'))}" value="${r.cup_efectivo.tasa||''}">${sw('cg2c',r.cup_efectivo.cobrar)}
-  <label for="cg3">Transferencia CUP: tasa a la que compras el Zelle</label><input id="cg3" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 415'))}" value="${r.cup_transf.tasa||''}">${sw('cg3c',r.cup_transf.cobrar)}
-  <small style="margin-top:8px">Si no cobras el cargo, el cliente paga a tu tasa de cambio normal y tú absorbes la diferencia.</small><button class="pri" id="cgs">Guardar cargos</button>`;
-  $('#cgs').onclick=async()=>{try{await api('/api/sucursal/cobro-reglas',{reglas:{usd_efectivo:{pct:$('#cg1').value,cobrar:$('#cg1c').checked},cup_efectivo:{tasa:$('#cg2').value,cobrar:$('#cg2c').checked},cup_transf:{tasa:$('#cg3').value,cobrar:$('#cg3c').checked}}});say('Cargos guardados.');pintaCta(await loadCuenta())}catch(err){say(err.message)}};
+  <label for="cg4">Efectivo CUP: cargo (%)</label><input id="cg4" inputmode="decimal" value="${esc(String(r.cup_efectivo.pct||0))}">${sw('cg2c',r.cup_efectivo.cobrar)}
+  <label for="cg5">Tarjeta / Transferencia CUP: cargo (%)</label><input id="cg5" inputmode="decimal" value="${esc(String(r.cup_transf.pct||0))}">${sw('cg3c',r.cup_transf.cobrar)}
+  <small style="margin-top:8px">Si no cobras el cargo, el cliente paga solo el total convertido y tú absorbes la diferencia.</small><button class="pri" id="cgs">Guardar cargos</button>`;
+  $('#cgs').onclick=async()=>{try{await api('/api/sucursal/cobro-reglas',{reglas:{usd_efectivo:{pct:$('#cg1').value,cobrar:$('#cg1c').checked},cup_efectivo:{tasa:$('#cg2').value,pct:$('#cg4').value,cobrar:$('#cg2c').checked},cup_transf:{tasa:$('#cg3').value,pct:$('#cg5').value,cobrar:$('#cg3c').checked}}});say('Cargos guardados.');pintaCta(await loadCuenta())}catch(err){say(err.message)}};
  };
  if(cuenta&&cuenta.reglas)pintaCta(cuenta);
  loadCuenta().then(d=>{if($('#ctn'))pintaCta(d)}).catch(()=>{if($('#ctn')&&!(cuenta&&cuenta.reglas))$('#ctn').innerHTML='<small>No se pudo cargar. Revisa tu conexión.</small>'});
@@ -835,6 +839,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-14-cargos',fecha:'2026-12-15T01:00:00Z',titulo:'Novedad: % de cargo también en pesos y desglose en la factura',texto:'En Cuenta > Cargos ahora pones un % de cargo para Efectivo CUP y Tarjeta/Transferencia CUP, igual que para Efectivo USD, y las tasas de cambio están en una sección aparte. La factura calcula el total con la tasa y muestra el cargo como línea propia (por ejemplo "100 USD + cargo 10 %: 10 USD"). Además, tus clientes eligen cómo van a pagar al hacer el pedido y su factura solo muestra esos métodos; lo ves en cada solicitud.'},
  {id:'app-2026-12-14-conexion',fecha:'2026-12-14T23:30:00Z',titulo:'Novedad: aviso de falta de conexión',texto:'Si te quedas sin internet aparece una franja arriba con el botón Reconectar. Sin conexión puedes ver lo último guardado, pero no hacer cambios. Además, el dueño puede eliminar clientes de la sucursal avisándote el motivo.'},
  {id:'app-2026-12-14-revision',fecha:'2026-12-14T23:00:00Z',titulo:'Novedad: tus clientes aceptan o piden cambios',texto:'Ahora tus clientes pueden aceptar sus facturas de pedido, pedir cambios o rechazarlas. En Facturas ves el estado de cada una (aceptada, pide cambios, rechazada). Si rechaza, el dueño cancela el pedido. Si cambian artículos o precios después, el cliente debe revisarla otra vez.'},
  {id:'app-2026-12-14-publicar',fecha:'2026-12-14T21:00:00Z',titulo:'Novedad: tú publicas las facturas de pedido',texto:'Cuando el dueño apruebe un pedido y le ponga precios, la factura te llega primero a ti (en Inicio y en Facturas, marcada "Por publicar"). Ves el total con y sin cargos según cómo pague el cliente (Zelle o PayPal, efectivo USD, CUP) y, cuando todo esté bien, tocas "Publicar al cliente". Hasta entonces tu cliente no la ve. También te llegan así los pedidos de clientes que hicieron su solicitud por tu provincia.'},
