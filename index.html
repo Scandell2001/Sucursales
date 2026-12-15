@@ -75,7 +75,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 .login h1{font:700 28px Georgia,serif;margin:0 0 4px}.login p{color:var(--muted);margin:0 0 18px}
 .login label{text-align:left}
 
-.fresh{border-color:var(--pk)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--pk),transparent 75%),var(--shadow)}
+.fresh{border-color:var(--pk)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--pk),transparent 75%),var(--shadow)}.bdrow{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;gap:8px;margin:0 0 12px}.bdrow select,.bdrow input{margin:0;min-width:0}
 .tagc{display:inline-block;font-size:11px;font-weight:700;color:var(--pk-t);background:var(--pk-soft);border-radius:10px;padding:1px 8px;margin-bottom:4px}
 .sw{display:flex;gap:10px;flex-wrap:wrap}.sw button{width:44px;height:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(23,21,26,.25)}.sw button.on{box-shadow:0 0 0 3px var(--ink)}
 .sw label.oc{position:relative;width:44px;height:44px;margin:0;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px rgba(23,21,26,.25);background:conic-gradient(#e33,#fd3,#3c6,#39f,#a4f,#e33)}.sw label.oc input{position:absolute;inset:-8px;width:70px;height:70px;opacity:0;cursor:pointer}
@@ -111,7 +111,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v55';
+const APP_VER='v56';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -317,6 +317,7 @@ function homeView(){
   ${tile('#avisos','Avisos nuevos',nu,nu?'Sin leer':'Estás al día',nu>0)}
  </div>
  ${resumenCard()}
+ ${bdList(7).length?`<h3>Cumpleaños cerca</h3>${bdList(7).slice(0,4).map(({c,b})=>`<a class="card" href="#cumples" style="display:block;color:inherit;text-decoration:none"><span class="tagc">🎂 ${bdWhen(b.days)}</span><div class="row"><b>${esc(c.nombre)}</b><small>${esc(bdText(c.cumple))}</small></div></a>`).join('')}`:''}
  <h3>Para atender</h3>${items.join('')||'<div class="card">No tienes nada pendiente ahora mismo.</div>'}
  <h3>Accesos rápidos</h3>
  <a class="btn pri" href="#nuevo-cliente">Nuevo cliente</a><a class="btn" href="#clientes">Mis clientes (${clients.length})</a><a class="btn" href="#cuenta">Registrar una remesa</a>
@@ -360,10 +361,16 @@ function solView(id){
 }
 
 /* ---------- clientes ---------- */
+function bdView(){
+ const l=bdList(31);
+ app.innerHTML=`<h2>Cumpleaños</h2><p class="muted">Tus clientes que cumplen años en los próximos 30 días.</p>
+ ${l.map(({c,b})=>`<div class="card"><div><b>${esc(c.nombre)}</b><small>${b.days===0?'¡Hoy!':esc(bdText(c.cumple))+' · '+bdWhen(b.days)}${b.age?' · cumple '+b.age:''}</small></div><a class="btn" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,'¡Feliz cumpleaños, '+String(c.nombre||'').split(' ')[0]+'! 🎂 De parte de todos en '+(me?me.nombre:'la tienda')+' te deseamos un día lleno de alegría.'))}">Felicitar por WhatsApp</a></div>`).join('')||'<div class="card">Nadie cumple años en los próximos 30 días. Puedes anotar el cumpleaños de cada cliente en Editar datos.</div>'}
+ <a class="btn" href="#clientes">Volver a clientes</a>`;
+}
 function clientsView(){
  const q=search.trim().toLowerCase();
  const list=clients.filter(c=>!q||(c.nombre+' '+c.telefono).toLowerCase().includes(q));
- app.innerHTML=`<h2>Mis clientes</h2><a class="btn pri" href="#nuevo-cliente" style="margin:0 0 12px">Nuevo cliente</a>
+ app.innerHTML=`<h2>Mis clientes</h2><a class="btn pri" href="#nuevo-cliente" style="margin:0 0 12px">Nuevo cliente</a><a class="btn" href="#cumples" style="margin:0 0 12px">🎂 Cumpleaños</a>
  <input id="q" type="search" placeholder="Buscar por nombre o teléfono" value="${esc(search)}">
  <div style="height:12px"></div>
  ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
@@ -378,6 +385,8 @@ function pinCard(c,pin){
  return `<div class="card"><small>PIN de ${esc(c.nombre)}. Solo se muestra ahora, anótalo o envíalo:</small><div class="pin">${esc(pin)}</div>
  <a class="btn pri" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,accessText(c,pin)))}">Enviar acceso por WhatsApp</a></div>`;
 }
+const bdPicker=v=>{const p=bdParse(v)||{};return `<div class="bdrow"><select id="bdd" aria-label="Día"><option value="">Día</option>${Array.from({length:31},(_,i)=>`<option ${p.d===i+1?'selected':''}>${i+1}</option>`).join('')}</select><select id="bdm" aria-label="Mes"><option value="">Mes</option>${BD_MES.map((m,i)=>`<option value="${i+1}" ${p.m===i+1?'selected':''}>${m}</option>`).join('')}</select><input id="bdy" inputmode="numeric" maxlength="4" placeholder="Año (opcional)" aria-label="Año" value="${p.y||''}"></div>`};
+const bdRead=()=>{const d=$('#bdd').value,m=$('#bdm').value,y=$('#bdy').value.trim();if(!d&&!m&&!y)return '';if(!d||!m)throw new Error('Elige el día y el mes del cumpleaños.');if(y&&!/^\d{4}$/.test(y))throw new Error('El año del cumpleaños tiene 4 números.');return (y?y+'-':'')+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
 function clientForm(c){
  const p0=c?c.provincia:((me&&me.provincias)||[])[0]||'';
  app.innerHTML=`<h2>${c?'Editar cliente':'Nuevo cliente'}</h2><form id="fc">
@@ -386,11 +395,14 @@ function clientForm(c){
  <label for="dr">Dirección</label><input id="dr" maxlength="200" value="${esc(c?c.direccion:'')}" autocomplete="off" placeholder="Calle, número, municipio">
  <label for="cr">Correo (opcional)</label><input id="cr" type="email" maxlength="80" inputmode="email" value="${esc(c?c.correo:'')}" autocomplete="off">
  <label for="pv">Provincia</label><select id="pv">${PROVS.map(p=>`<option ${p===p0?'selected':''}>${p}</option>`).join('')}</select>
+ <label>Cumpleaños (opcional)</label>${bdPicker(c&&c.cumple)}
  <button class="pri" id="ok" type="submit">${c?'Guardar':'Crear cliente y generar PIN'}</button></form><a class="btn" href="${c?'#cliente-'+esc(c.id):'#clientes'}">Cancelar</a>`;
  $('#fc').onsubmit=async e=>{
   e.preventDefault();$('#ok').disabled=true;
   try{
+   const cum=bdRead();
    const d=await api('/api/sucursal/cliente',{id:c?c.id:'',nombre:$('#nm').value,telefono:$('#tl').value,direccion:$('#dr').value,correo:$('#cr').value,provincia:$('#pv').value});
+   if(cum!==((c&&c.cumple)||''))try{await api('/api/sucursal/cliente-cumple',{id:d.id||(c&&c.id),cumple:cum})}catch(er){say(er.message)}
    await refresh();
    if(c){say('Guardado.');location.hash='#cliente-'+c.id}
    else{const n=clients.find(x=>x.id===d.id)||{nombre:$('#nm').value,telefono:$('#tl').value};shown={id:d.id,pin:d.pin};location.hash='#cliente-'+d.id}
@@ -662,7 +674,7 @@ function clientView(id){
  const pin=shown&&shown.id===id?shown.pin:null;
  app.innerHTML=`<h2>${esc(c.nombre)}</h2>
  ${pin?pinCard(c,pin):''}
- <div class="card"><small>Teléfono</small><b>${esc(c.telefono)}</b><small style="margin-top:6px">Provincia</small><b>${esc(c.provincia||'—')}</b><small style="margin-top:6px">Dirección</small><b>${esc(c.direccion||'—')}</b>${c.correo?`<small style="margin-top:6px">Correo</small><b>${esc(c.correo)}</b>`:''}<small style="margin-top:6px">PIN</small><b>${c.pinPropio?'Lo cambió el propio cliente':'El que tú le diste'}</b></div>
+ <div class="card"><small>Teléfono</small><b>${esc(c.telefono)}</b>${c.cumple?`<small style="margin-top:6px">Cumpleaños</small><b>🎂 ${esc(bdText(c.cumple))}${(bdParse(c.cumple)||{}).y?' de '+bdParse(c.cumple).y:''}</b>`:''}<small style="margin-top:6px">Provincia</small><b>${esc(c.provincia||'—')}</b><small style="margin-top:6px">Dirección</small><b>${esc(c.direccion||'—')}</b>${c.correo?`<small style="margin-top:6px">Correo</small><b>${esc(c.correo)}</b>`:''}<small style="margin-top:6px">PIN</small><b>${c.pinPropio?'Lo cambió el propio cliente':'El que tú le diste'}</b></div>
  <div id="fx"></div>
  <a class="btn pri" href="#envio-${esc(id)}">Hacer factura de envío</a>
  <a class="btn" href="#pedido-${esc(id)}">Hacer un pedido para este cliente</a>
@@ -839,6 +851,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-14-cumples',fecha:'2026-12-15T02:00:00Z',titulo:'Novedad: cumpleaños de tus clientes',texto:'Ahora puedes anotar el cumpleaños de cada cliente en Editar datos (día y mes; el año es opcional), y tus clientes también pueden ponerlo ellos en su cuenta. Te avisamos aquí 7 días antes, el día anterior y el mismo día. En Clientes > Cumpleaños ves quién cumple en el mes y lo felicitas por WhatsApp con un toque. Solo ves los cumpleaños de tus clientes.'},
  {id:'app-2026-12-14-cargos',fecha:'2026-12-15T01:00:00Z',titulo:'Novedad: % de cargo también en pesos y desglose en la factura',texto:'En Cuenta > Cargos ahora pones un % de cargo para Efectivo CUP y Tarjeta/Transferencia CUP, igual que para Efectivo USD, y las tasas de cambio están en una sección aparte. La factura calcula el total con la tasa y muestra el cargo como línea propia (por ejemplo "100 USD + cargo 10 %: 10 USD"). Además, tus clientes eligen cómo van a pagar al hacer el pedido y su factura solo muestra esos métodos; lo ves en cada solicitud.'},
  {id:'app-2026-12-14-conexion',fecha:'2026-12-14T23:30:00Z',titulo:'Novedad: aviso de falta de conexión',texto:'Si te quedas sin internet aparece una franja arriba con el botón Reconectar. Sin conexión puedes ver lo último guardado, pero no hacer cambios. Además, el dueño puede eliminar clientes de la sucursal avisándote el motivo.'},
  {id:'app-2026-12-14-revision',fecha:'2026-12-14T23:00:00Z',titulo:'Novedad: tus clientes aceptan o piden cambios',texto:'Ahora tus clientes pueden aceptar sus facturas de pedido, pedir cambios o rechazarlas. En Facturas ves el estado de cada una (aceptada, pide cambios, rechazada). Si rechaza, el dueño cancela el pedido. Si cambian artículos o precios después, el cliente debe revisarla otra vez.'},
@@ -859,7 +872,24 @@ const APP_NEWS=[
  {id:'app-2026-12-12-actualizar',fecha:'2026-12-12T17:00:00Z',titulo:'Novedad: botón para actualizar la app',texto:'Arriba a la derecha hay un botón ↻. Tócalo y confirma con un segundo toque para buscar una actualización cuando quieras.'},
  {id:'app-2026-12-12-cobros',fecha:'2026-12-12T16:30:00Z',titulo:'Novedad: cobros, cargos por cambio y remesas',texto:'Ahora puedes cobrar los pedidos de tus clientes y los envíos con Zelle, PayPal, Efectivo USD, Efectivo CUP o Transferencia CUP.\n\nEn Cuenta > Cargos por cambio pones tu % de efectivo USD y la tasa a la que compras el Zelle, y decides si se lo cobras al cliente (sale como línea en su factura).\n\nEn Cuenta > Mi cuenta con el dueño ves tu saldo y registras las remesas que le envías (Zelle, PayPal o Transferencia CUP). El dueño las confirma y te llega un aviso.'}
 ];
-const allAvisos=()=>avisos.concat(APP_NEWS.map(a=>({...a,tipo:'sistema'}))).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+/* cumpleaños de mis clientes: 'MM-DD' o 'AAAA-MM-DD' */
+const BD_MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const bdParse=v=>{const m=/^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(v||'');return m?{y:m[1]?+m[1]:0,m:+m[2],d:+m[3]}:null};
+function bdDays(v,now=new Date()){
+ const p=bdParse(v);if(!p)return null;
+ const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());let yr=t0.getFullYear();
+ const mk=y=>new Date(y,p.m-1,p.m===2&&p.d===29&&!(y%4===0&&(y%100!==0||y%400===0))?28:p.d);
+ let n=mk(yr);if(n<t0)n=mk(++yr);
+ return {days:Math.round((n-t0)/864e5),age:p.y?yr-p.y:null,year:yr};
+}
+const bdText=v=>{const p=bdParse(v);return p?p.d+' de '+BD_MES[p.m-1]:''};
+const bdWhen=n=>n===0?'hoy':n===1?'mañana':'en '+n+' días';
+const bdList=lim=>clients.map(c=>({c,b:bdDays(c.cumple)})).filter(x=>x.b&&x.b.days<=lim).sort((a,b)=>a.b.days-b.b.days);
+function bdAvisos(){
+ const hoy=new Date();hoy.setHours(0,0,0,0);
+ return bdList(7).filter(x=>[7,1,0].includes(x.b.days)).map(({c,b})=>({id:'cumple-'+c.id+'-'+b.year+'-'+b.days,fecha:new Date(hoy.getTime()+12*36e5).toISOString(),tipo:'cumple',titulo:'🎂 Cumpleaños '+bdWhen(b.days)+': '+c.nombre,texto:(b.days===0?'Hoy':'El '+bdText(c.cumple))+' cumple años '+c.nombre+(b.age?' ('+b.age+')':'')+'. Puedes felicitarle por WhatsApp desde Clientes > Cumpleaños.'}));
+}
+const allAvisos=()=>avisos.concat(APP_NEWS.map(a=>({...a,tipo:'sistema'})),bdAvisos()).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
 const seen=()=>read('suc-avisos-vistos')||[];
 const unseen=()=>{const v=new Set(seen());return allAvisos().filter(a=>!v.has(a.id))};
 let avOpen=null;
@@ -940,12 +970,13 @@ function show(){
  $('#top').hidden=false;$('#tabs').hidden=false;skin();
  const h=location.hash.slice(1)||'inicio';
  const [k,id]=[h.split('-')[0],h.slice(h.indexOf('-')+1)];
- tab=h==='inicio'?'inicio':['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='facturas'||k==='factura'?'facturas':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
+ tab=h==='inicio'?'inicio':h==='cumples'?'clientes':['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='facturas'||k==='factura'?'facturas':h==='cuenta'||h==='estilo'?'cuenta':h==='avisos'?'avisos':'solicitudes';
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  const n=pending().length;$('#nb').hidden=!n;$('#nb').textContent=n;
  const nu=h==='avisos'?0:unseen().length;$('#na').hidden=!nu;$('#na').textContent=nu;
  if(h==='inicio')homeView();
  else if(h==='clientes')clientsView();
+ else if(h==='cumples')bdView();
  else if(h==='nuevo-cliente')clientForm(null);
  else if(k==='cliente')clientView(id);
  else if(h==='facturas')invoicesView();
