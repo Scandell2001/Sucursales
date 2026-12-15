@@ -119,7 +119,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v60';
+const APP_VER='0.10.0 (beta)';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -196,7 +196,7 @@ window.addEventListener('hashchange',()=>{if(!NET.on||NET.back)netShow()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!NET.on)netCheck()});
 setInterval(()=>{if(!NET.on&&document.visibilityState==='visible')netCheck()},20000);
 if(!NET.on)netShow();
-setInterval(()=>{const b=document.getElementById('netbar');if(b&&!b.hidden)netEl()},800);
+setInterval(()=>{const b=document.getElementById('netbar');if(b&&!b.hidden&&!document.hidden)netEl()},800);
 /* una actualización borra la copia guardada: sin internet no se intenta, para no dejar la app sin abrir */
 async function netCanUpdate(){
  try{
@@ -514,10 +514,19 @@ function sendBindS(pre,c,mk){
  });
 }
 /* aviso del cliente + botones de cobro, y comprobante del último pago */
+const AV_SOBRA={propina:'dejarlo como propina',fondo:'añadirlo a su fondo',devolver:'que se lo devuelvas',otra:'otra cosa (mira la nota)'},AV_FALTA={despues:'pagará el resto después',fondo:'completar con su fondo',ahora:'pagará la diferencia ahora',ajuste:'pide un ajuste (mira la nota)'};
+const whenTxt=s=>{const d=new Date(s);return /^\d{4}-\d\d-\d\dT/.test(s)&&!isNaN(d)?d.toLocaleString('es',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):s};
+function avisoCard(c,a){
+ const nm=esc(String(c.nombre||'').split(' ')[0]),d=a.detalle||{},ls=d.lineas||[],mt=a.motivo||'pagado';
+ const title=mt==='cancelar'?`🗑️ ${nm} pidió cancelar esta factura`:mt==='propina'?`🎁 ${nm} quiere dejar una propina`:`💰 ${nm} avisó que ya pagó${a.metodo?' con '+esc(a.metodo):''}`;
+ const money=l=>l.cur==='CUP'?Math.round(l.monto).toLocaleString('en-US')+' CUP':Number(l.monto).toFixed(2)+' USD';
+ const tab=ls.length&&mt!=='cancelar'?`<div style="margin:8px 0">${ls.map(l=>`<div class="row"><span>${esc(l.metodo)}</span><b>${money(l)}</b></div>`).join('')}${mt!=='propina'?(d.dif>=.01?`<div class="row"><span>Le sobra</span><b>${d.dif.toFixed(2)} USD</b></div><small>Quiere: ${esc(AV_SOBRA[d.destino]||'—')}</small>`:d.dif<=-.01?`<div class="row"><span>Le falta</span><b>${(-d.dif).toFixed(2)} USD</b></div><small>Quiere: ${esc(AV_FALTA[d.destino]||'—')}${d.destino==='despues'&&d.fechaResto?' ('+esc(whenTxt(d.fechaResto))+')':''}</small>`:'<small>✅ Justo lo que debe</small>'):''}</div>`:'';
+ return `<div class="card" style="border:2px solid var(--gold)"><b>${title}</b><small>${esc(fdate(a.fecha))}${a.nota?' · «'+esc(a.nota)+'»':''}. ${mt==='cancelar'?'La tienda decide si se puede cancelar.':'Verifica que te llegó y regístralo abajo.'}</small>${tab}</div>`;
+}
 function confirmBlock(c,p,f,pre){
  if(!f||p.cancelado||f.anulada||!f.resta||f.resta==='0.00 USD'||!c.telefono)return '';
  const a=f.pagoAviso&&f.pagoAviso.estado==='pendiente'?f.pagoAviso:null;
- return `<h3>Confirmar el pago con el cliente</h3>${a?`<div class="card" style="border:2px solid var(--gold)"><b>💰 ${esc(String(c.nombre||'').split(' ')[0])} avisó que ya pagó${a.metodo?' con '+esc(a.metodo):''}</b><small>${esc(fdate(a.fecha))}. Verifica que te llegó y regístralo abajo.</small></div>`:''}
+ return `<h3>Confirmar el pago con el cliente</h3>${a?avisoCard(c,a):''}
  <p class="muted">Le envías el total y los datos de pago de lo que eligió${(p.metodos||[]).length?' ('+esc(p.metodos.join(', '))+')':''}. Pon tus cuentas en Mi cuenta > Mensajes a mis clientes.</p>${sendRowS(pre)}`;
 }
 function rcptBlock(c,num,pre){
@@ -810,7 +819,7 @@ function orderForm(id){
  <div id="ot${i}" ${a.tienda==='Otra'?'':'hidden'}><label for="on${i}">Nombre de la tienda (opcional)</label><input id="on${i}" data-f="otra" data-i="${i}" maxlength="30" autocomplete="off" placeholder="Ej.: DokiDoki" value="${esc(a.otra||'')}"></div>
  <label>¿El artículo tiene especificaciones? <small>(talla, color, modelo…)</small></label>
  <div class="seg" role="group" aria-label="¿Tiene especificaciones?"><button data-sq="${i}:si" class="${a.spq==='si'?'on':''}" aria-pressed="${a.spq==='si'}">Sí</button><button data-sq="${i}:no" class="${a.spq==='no'?'on':''}" aria-pressed="${a.spq==='no'}">No</button></div>
- ${a.spq==='si'?`${a.specs.map((x,j)=>`<label for="sp${i}_${j}">${esc(x.k)}</label><div class="row" style="align-items:stretch"><input id="sp${i}_${j}" data-sp="${i}:${j}" maxlength="120" value="${esc(x.v)}" style="flex:1;min-width:0"><button data-sx="${i}:${j}" aria-label="Quitar ${esc(x.k)}" style="width:46px;margin:0;padding:0;color:#a32d22">✕</button></div>`).join('')}
+ ${a.spq==='si'?`${a.specs.map((x,j)=>x.ok&&x.v.trim()?`<div class="row specok" style="align-items:center;margin-top:8px"><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${x.k==='Otras especificaciones'?'Nota':esc(x.k)}:</b> ${esc(x.v)}</span><button data-se="${i}:${j}" aria-label="Editar ${esc(x.k)}" style="width:46px;margin:0;padding:0">✏️</button><button data-sx="${i}:${j}" aria-label="Quitar ${esc(x.k)}" style="width:46px;margin:0;padding:0;color:#a32d22">✕</button></div>`:`<label for="sp${i}_${j}">${esc(x.k)}</label><div class="row" style="align-items:stretch"><input id="sp${i}_${j}" data-sp="${i}:${j}" maxlength="120" value="${esc(x.v)}" style="flex:1;min-width:0"><button data-so="${i}:${j}" aria-label="Confirmar ${esc(x.k)}" style="width:46px;margin:0;padding:0;font-size:18px">✅</button><button data-sx="${i}:${j}" aria-label="Quitar ${esc(x.k)}" style="width:46px;margin:0;padding:0;color:#a32d22">✕</button></div>`).join('')}
  <button data-menu="${i}" aria-expanded="${a.menu}" style="background:var(--pk-soft);border:1px dashed var(--pk);box-shadow:none;color:var(--pk-d);font-size:14px">+ Añadir especificación</button>
  ${a.menu?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${SPECS.filter(k=>k==='Otras especificaciones'||!a.specs.some(x=>x.k===k)).map(k=>`<button data-pick="${i}:${esc(k)}" style="width:auto;margin:0;padding:8px 14px;font-size:14px;border-radius:20px">${esc(k)}</button>`).join('')}</div>`:''}`:''}
  ${a.foto?`<img class="thumb" src="${a.foto}" alt="Foto del artículo ${i+1}"><button data-nofoto="${i}">Quitar foto</button>`:`<label class="filebtn" for="fo${i}">Añadir una foto (opcional)</label><input id="fo${i}" data-foto="${i}" type="file" accept="image/*" hidden>`}</div>`).join('')}
@@ -822,6 +831,10 @@ function orderForm(id){
  app.querySelectorAll('[data-f="enlace"]').forEach(e=>{const sync=()=>{const t=guessStore(e.value),i=+e.dataset.i;if(t&&arts[i].tienda!==t){arts[i].tienda=t;const sel=$('#ti'+i);if(sel)sel.value=t;const o=$('#ot'+i);if(o)o.hidden=t!=='Otra'}};e.addEventListener('input',sync);e.addEventListener('change',sync)});
 
  app.querySelectorAll('[data-sp]').forEach(e=>e.oninput=()=>{const [i,j]=e.dataset.sp.split(':');arts[+i].specs[+j].v=e.value});
+ const specOk=(i,j)=>{const x=arts[i].specs[j];if(!x.v.trim())return say('Escribe el valor primero.');x.ok=true;orderForm(id)};
+ app.querySelectorAll('[data-so]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.so.split(':');specOk(+i,+j)});
+ app.querySelectorAll('[data-sp]').forEach(e=>e.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();const [i,j]=e.dataset.sp.split(':');specOk(+i,+j)}});
+ app.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.se.split(':');arts[+i].specs[+j].ok=false;orderForm(id);const l=document.querySelector('[id="sp'+i+'_'+j+'"]');if(l)l.focus()});
  app.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.sx.split(':');arts[+i].specs.splice(+j,1);orderForm(id)});
  app.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{const a=arts[+b.dataset.menu];a.menu=!a.menu;orderForm(id)});
  app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.pick.split(':');const a=arts[+i];a.specs.push({k,v:''});a.menu=false;orderForm(id);const l=document.querySelectorAll('.art')[+i].querySelectorAll('[data-sp]');l[l.length-1].focus()});
@@ -973,6 +986,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-15-resumen-pago',fecha:'2026-12-15T21:00:00Z',titulo:'Novedad: el resumen de pago del cliente',texto:'Cuando un cliente avisa que pagó, ahora ves cuánto pagó por cada método y qué quiere hacer con lo que sobra o falta, en la misma factura. Al añadir una especificación a un artículo hay un botón ✅ para confirmarla. Tu app también pasa al número de versión 0.10.0 (beta).'},
  {id:'app-2026-12-15-cobro-msg',fecha:'2026-12-15T19:00:00Z',titulo:'Novedad: mensajes de cobro y comprobantes',texto:'En cada factura con saldo ahora hay botones para escribirle a tu cliente por WhatsApp o SMS con el total y los datos de pago de lo que eligió, y al guardar un pago puedes enviarle el comprobante. Pon tus cuentas y cambia las plantillas en Mi cuenta > Mensajes a mis clientes. Si tu cliente avisa que ya pagó, lo verás en su factura.'},
  {id:'app-2026-12-15-grupo',fecha:'2026-12-15T18:00:00Z',titulo:'Novedad: grupo de WhatsApp para tus clientes',texto:'En Mi cuenta > Grupo de WhatsApp pega el enlace de tu grupo. Tus clientes lo verán en su app y podrán pedírtelo; si varios lo piden, verás un solo aviso con el total.'},
  {id:'app-2026-12-15-diseno',fecha:'2026-12-15T12:00:00Z',titulo:'Novedad: nuevo diseño',texto:'Actualizamos el diseño: iconos nuevos en la barra de abajo, botones secundarios más suaves, casillas más fáciles de tocar y textos más legibles.'},
