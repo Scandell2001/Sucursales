@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--bg1:#fff;--bg2:#fbf1f5;--paper:#fff;--card:rgba(255,255,255,.9);--b1:#fff;--b2:#f1ecee;--line2:rgba(23,21,26,.15);--pk-t:var(--pk-d);--z:1;--pk:#d6336c;--pk-d:color-mix(in srgb,var(--pk),#000 30%);--pk-soft:color-mix(in srgb,var(--pk),#fff 88%);--ink:#17151a;--muted:#6b6870;--edge:#fff;--shadow:0 0 0 1px rgba(23,21,26,.06),0 12px 26px -16px rgba(80,20,50,.4);color-scheme:light}
+:root{--bg1:#fff;--bg2:#fbf1f5;--paper:#fff;--card:rgba(255,255,255,.9);--b1:#fff;--b2:#f1ecee;--line2:rgba(23,21,26,.15);--pk-t:var(--pk-d);--z:1;--pk:#d6336c;--pk-d:color-mix(in srgb,var(--pk),#000 30%);--pk-soft:color-mix(in srgb,var(--pk),#fff 88%);--ink:#17151a;--muted:#5f5c63;--edge:#fff;--shadow:0 0 0 1px rgba(23,21,26,.06),0 12px 26px -16px rgba(80,20,50,.4);color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font:15px/1.45 system-ui,Roboto,sans-serif;color:var(--ink);background:linear-gradient(180deg,var(--bg1),var(--bg2)) fixed;min-height:100vh;zoom:var(--z)}
@@ -17,7 +17,7 @@ header button.hup{margin:0 0 0 auto;flex:none;width:36px;height:36px;padding:0;b
 header .logo{width:42px;height:42px;border-radius:12px;background:var(--pk);display:grid;place-items:center;font:700 22px Georgia,serif;overflow:hidden;flex:none}header .logo.img{background:#fff}header .logo img{width:100%;height:100%;object-fit:contain}
 header b{font:700 18px Georgia,serif;flex:1;min-width:0}
 header small{display:block;font:12px system-ui;color:#ffb8d1;font-weight:400}
-main{max-width:520px;margin:0 auto;padding:18px 16px calc(92px + env(safe-area-inset-bottom,0px));animation:in .16s ease-out}
+main{max-width:520px;margin:0 auto;padding:18px 16px calc(104px + env(safe-area-inset-bottom,0px));animation:in .16s ease-out}
 @keyframes in{from{opacity:0;transform:translateX(24px)}}
 @media (prefers-reduced-motion:reduce){main{animation:none}}
 h2{font:700 23px Georgia,serif;margin:2px 0 14px}
@@ -35,8 +35,8 @@ input,select,textarea{width:100%;font:inherit;font-size:17px;padding:13px;border
 button.card{text-align:left;font-weight:400;margin:0 0 11px;display:block}
 .acc{margin:10px 0;border:1px solid var(--line2);border-radius:16px;padding:0 14px;background:var(--card)}.acc>summary{cursor:pointer;font-weight:700;font-size:16px;padding:14px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}.acc>summary::-webkit-details-marker{display:none}.acc>summary::after{content:'▾';color:var(--muted);transition:transform .2s}.acc[open]>summary::after{transform:rotate(180deg)}.acc[open]{padding-bottom:12px}
 .sp{display:flex;gap:4px;padding:5px;border-radius:16px;background:var(--b2);margin:0 0 10px}.sp button{flex:1;min-width:0;margin:0;padding:8px 2px;font-size:13px;background:transparent;border-color:transparent;box-shadow:none}.sp button.on{background:linear-gradient(180deg,var(--pk),var(--pk-d));color:#fff}
-.rs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rs div{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:11px 13px;min-width:0}.rs span{display:block;font-size:12px;color:var(--muted)}.rs b{display:block;font-size:18px;overflow-wrap:anywhere}.rs small{display:block;font-size:12px;color:var(--muted)}.rs div:nth-child(3){border-color:var(--pk)}.rs div:last-child:nth-child(odd){grid-column:1/-1}
-.hg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.hg a{display:block;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:12px 14px;color:inherit;text-decoration:none;min-width:0}.hg a span{display:block;font-size:12px;color:var(--muted)}.hg a b{display:block;font:700 24px Georgia,serif;font-variant-numeric:tabular-nums;margin-top:2px}.hg a small{display:block;font-size:12px;color:var(--muted)}.hg a.al{border-color:var(--pk);background:var(--pk-soft)}
+.rs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rs div{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:11px 13px;min-width:0}.rs span{display:block;font-size:12px;color:var(--muted)}.rs b{display:block;font-size:18px;overflow-wrap:anywhere}.rs small{display:block;font-size:13px;color:var(--muted)}.rs div:nth-child(3){border-color:var(--pk)}.rs div:last-child:nth-child(odd){grid-column:1/-1}
+.hg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.hg a{display:block;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:12px 14px;color:inherit;text-decoration:none;min-width:0}.hg a span{display:block;font-size:12px;color:var(--muted)}.hg a b{display:block;font:700 24px Georgia,serif;font-variant-numeric:tabular-nums;margin-top:2px}.hg a small{display:block;font-size:13px;color:var(--muted)}.hg a.al{border-color:var(--pk);background:var(--pk-soft)}
 .row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .row>:first-child{min-width:0;overflow-wrap:anywhere}
 .row>:last-child{flex:none;text-align:right}
@@ -63,7 +63,7 @@ hr{border:0;border-top:1px solid color-mix(in srgb,currentColor,transparent 85%)
 .rm{width:auto;float:right;margin:-4px 0 0;padding:5px 12px;font-size:13px}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,1fr);background:#111;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-top:3px solid var(--pk)}
 nav a{color:#cfc9cd;text-decoration:none;text-align:center;font-size:11px;padding:7px 2px;border-radius:12px;position:relative}
-nav a b{display:block;font-size:20px;line-height:1.1}
+nav a b{display:grid;place-items:center;height:24px}nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav a.on{color:#fff;background:#2a2730}
 nav a i{position:absolute;top:2px;left:calc(50% + 8px);font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;background:var(--pk-d);color:#fff;display:grid;place-items:center;padding:0 5px}
 #msg{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:9;background:#111;color:#fff;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3);pointer-events:none}
@@ -95,12 +95,20 @@ body.dk .sw button{border-color:#17161b}
 #netbar.fx{position:fixed;top:0;left:0;right:0;margin:0;z-index:60;padding-top:calc(7px + env(safe-area-inset-top,0px))}
 #netbar button{background:rgba(255,255,255,.16);color:inherit;border:1px solid rgba(255,255,255,.5);border-radius:14px;padding:3px 12px;font:600 12px system-ui,sans-serif;min-height:28px;width:auto;flex:none;box-shadow:none}
 header.hasnet{flex-wrap:wrap}
+
+/* jerarquía de botones: uno principal por pantalla; los demás, suaves; casillas con área táctil de 44 px */
+main .btn:not(.pri):not(.gold):not(.del),main>button:not(.pri):not(.gold):not(.del):not(.item):not(.tot),.actions>button:not(.pri):not(.gold):not(.del){background:transparent;box-shadow:none;border:1.5px solid rgba(22,21,26,.18)}
+main .btn:not(.pri):not(.gold):not(.del):active,main>button:not(.pri):not(.gold):not(.del):not(.item):not(.tot):active,.actions>button:not(.pri):not(.gold):not(.del):active{transform:scale(.985);box-shadow:none}
+button.del,.btn.del{color:#a32d22;border:1.5px solid rgba(163,45,34,.45)!important;background:transparent!important;box-shadow:none!important}
+label:has(>input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}
+body.dk main .btn:not(.pri):not(.gold):not(.del),body.dk main>button:not(.pri):not(.gold):not(.del):not(.item):not(.tot),body.dk .actions>button:not(.pri):not(.gold):not(.del){border-color:rgba(255,255,255,.22)}
 </style>
 </head>
 <body>
 <header id="top" hidden><div class="logo" id="lg">S</div><b id="tt">Panel de sucursales<small id="ts"></small></b><button class="hup" id="hup" aria-label="Actualizar la aplicación" title="Actualizar la aplicación">↻</button></header>
 <main id="app"></main>
-<nav id="tabs" hidden><a href="#inicio" data-t="inicio"><b>⌂</b>Inicio</a><a href="#solicitudes" data-t="solicitudes"><b>✉</b>Solicitudes<i id="nb" hidden></i></a><a href="#clientes" data-t="clientes"><b>☺</b>Clientes</a><a href="#facturas" data-t="facturas"><b>▤</b>Facturas</a><a href="#avisos" data-t="avisos"><b>✦</b>Avisos<i id="na" hidden></i></a><a href="#cuenta" data-t="cuenta"><b>⚙</b>Cuenta</a></nav>
+<nav id="tabs" hidden><a href="#inicio" data-t="inicio"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg></b>Inicio</a><a href="#solicitudes" data-t="solicitudes"><b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M4 8l8 6 8-6"/></svg></b>Solicitudes<i id="nb" hidden></i></a><a href="#clientes" data-t="clientes"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.2c2.4-.2 4.1 1.3 4.6 4.3"/></svg></b>Clientes</a><a href="#facturas" data-t="facturas"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h8l3 3V20.5H7z"/><path d="M10 11h5M10 14.5h5"/></svg></b>Facturas</a><a href="#avisos" data-t="avisos"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/></svg></b>Avisos<i id="na" hidden></i></a><a href="#cuenta" data-t="cuenta"><b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.7-4 3.3-6 7-6s6.3 2 7 6"/></svg></b>Cuenta</a></nav>
 <div id="lock" hidden><div class="lbox"><div class="big" id="lkl">S</div><h2>App bloqueada</h2><p class="muted">Escribe tu PIN para seguir.</p><input id="lkp" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"><button class="pri" id="lkb">Desbloquear</button><button id="lkx">Salir de mi cuenta</button></div></div>
 <div id="msg" hidden role="status"></div>
 <script src="config.js"></script>
@@ -111,7 +119,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v57';
+const APP_VER='v58';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -831,7 +839,7 @@ function accountView(){
   <small style="margin-top:8px">Tus tarifas: aéreo cobras ${u(d.tarifas.air.cliente)}/lb y debes ${u(d.tarifas.air.deuda)}/lb; marítimo cobras ${u(d.tarifas.sea.cliente)}/lb y debes ${u(d.tarifas.sea.deuda)}/lb.</small>`;
   $('#rml').innerHTML=(d.remesas||[]).length?`<h4 style="margin:14px 0 6px">Mis remesas</h4>${d.remesas.slice(0,12).map(r=>`<div class="card"><div class="row"><div><b>${esc(r.metodo)}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}${r.motivo?`<small>${esc(r.motivo)}</small>`:''}</div><div style="text-align:right"><b>${esc(mt(r))}</b><small>${esc(r.estado)}</small></div></div>${r.estado==='pendiente'?`<button data-ra="${esc(r.id)}" style="margin-top:8px">Cancelar esta remesa</button>`:''}</div>`).join('')}`:'';
   app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{try{await api('/api/sucursal/remesa/anular',{id:b.dataset.ra});say('Remesa cancelada.');pintaCta(await loadCuenta())}catch(err){say(err.message)}});
-  const r=d.reglas,sw=(k,v)=>`<label style="display:flex;gap:10px;align-items:center;margin-top:4px;padding:8px 0;font-size:14px"><input type="checkbox" id="${k}" ${v?'checked':''} style="width:22px;height:22px;flex:none;margin:0"> Cobrar este cargo a mi cliente</label>`;
+  const r=d.reglas,sw=(k,v)=>`<label style="display:flex;gap:10px;align-items:center;margin-top:4px;min-height:44px;padding:4px 0;font-size:14px"><input type="checkbox" id="${k}" ${v?'checked':''} style="width:22px;height:22px;flex:none;margin:0"> Cobrar este cargo a mi cliente</label>`;
   $('#crg').innerHTML=`<h4 style="margin:0 0 4px">Tasas de cambio del USD</h4><small>A cuántos CUP cobras 1 USD cuando el cliente paga en pesos. Si lo dejas vacío se usa tu tasa de Cuenta.</small>
   <label for="cg2">Efectivo CUP: CUP por 1 USD</label><input id="cg2" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 410'))}" value="${r.cup_efectivo.tasa||''}">
   <label for="cg3">Tarjeta / Transferencia CUP: CUP por 1 USD</label><input id="cg3" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 415'))}" value="${r.cup_transf.tasa||''}">
@@ -884,6 +892,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-15-diseno',fecha:'2026-12-15T12:00:00Z',titulo:'Novedad: nuevo diseño',texto:'Actualizamos el diseño: iconos nuevos en la barra de abajo, botones secundarios más suaves, casillas más fáciles de tocar y textos más legibles.'},
  {id:'app-2026-12-14-reportes',fecha:'2026-12-15T04:30:00Z',titulo:'Novedad: comentarios y reportes',texto:'En Cuenta > Enviar un comentario o reporte puedes mandar al dueño un error, una sugerencia, una queja o una pregunta, con captura de pantalla si quieres. Ahí mismo ves su respuesta y el estado (Recibido, En revisión o Resuelto) y puedes valorarla con 👍 o 👎. Máximo 5 al día.'},
  {id:'app-2026-12-14-cumples',fecha:'2026-12-15T02:00:00Z',titulo:'Novedad: cumpleaños de tus clientes',texto:'Ahora puedes anotar el cumpleaños de cada cliente en Editar datos (día y mes; el año es opcional), y tus clientes también pueden ponerlo ellos en su cuenta. Te avisamos aquí 7 días antes, el día anterior y el mismo día. En Clientes > Cumpleaños ves quién cumple en el mes y lo felicitas por WhatsApp con un toque. Solo ves los cumpleaños de tus clientes.'},
  {id:'app-2026-12-14-cargos',fecha:'2026-12-15T01:00:00Z',titulo:'Novedad: % de cargo también en pesos y desglose en la factura',texto:'En Cuenta > Cargos ahora pones un % de cargo para Efectivo CUP y Tarjeta/Transferencia CUP, igual que para Efectivo USD, y las tasas de cambio están en una sección aparte. La factura calcula el total con la tasa y muestra el cargo como línea propia (por ejemplo "100 USD + cargo 10 %: 10 USD"). Además, tus clientes eligen cómo van a pagar al hacer el pedido y su factura solo muestra esos métodos; lo ves en cada solicitud.'},
