@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111111">
-<title>Leah's Store</title>
+<title>Panel de sucursales</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -71,6 +71,7 @@ nav a i{position:absolute;top:2px;left:calc(50% + 8px);font-style:normal;font-si
 body.locked main,body.locked header,body.locked nav{visibility:hidden}
 .login{max-width:420px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 56px) 20px 40px;text-align:center}
 .login .big{width:84px;height:84px;margin:0 auto 14px;border-radius:24px;background:var(--pk);display:grid;place-items:center;color:#fff;font:700 48px Georgia,serif}
+.login .big.img{background:transparent}.login .big img{width:100%;height:100%;object-fit:contain;border-radius:24px}
 .login h1{font:700 28px Georgia,serif;margin:0 0 4px}.login p{color:var(--muted);margin:0 0 18px}
 .login label{text-align:left}
 
@@ -89,13 +90,18 @@ body.it nav a b{font-style:normal}
 body.dk{--bg1:#17161b;--bg2:#0f0e12;--paper:#26242c;--card:rgba(38,36,44,.94);--b1:#36333d;--b2:#28262e;--line2:rgba(255,255,255,.2);--ink:#ece9f2;--muted:#aaa7b3;--edge:rgba(255,255,255,.09);--shadow:0 0 0 1px rgba(255,255,255,.04),0 12px 26px -16px #000;--pk-soft:color-mix(in srgb,var(--pk) 22%,#1d1b22);--pk-t:color-mix(in srgb,var(--pk),#fff 45%);color-scheme:dark}
 body.dk .c-con-dueno{color:#f0cf7a;background:rgba(240,207,122,.14)}body.dk .c-aprobada{color:#6fd08c}body.dk .c-rechazada,body.dk .bad{color:#ff8d82}
 body.dk .sw button{border-color:#17161b}
+#netbar{flex:0 0 calc(100% + 32px);box-sizing:border-box;order:99;margin:6px -16px -12px;padding:7px 16px;font:600 13px system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#5b4a1e;color:#fff4d1}
+#netbar[hidden]{display:none}#netbar.on{background:#1f5f3a;color:#e6ffee}
+#netbar.fx{position:fixed;top:0;left:0;right:0;margin:0;z-index:60;padding-top:calc(7px + env(safe-area-inset-top,0px))}
+#netbar button{background:rgba(255,255,255,.16);color:inherit;border:1px solid rgba(255,255,255,.5);border-radius:14px;padding:3px 12px;font:600 12px system-ui,sans-serif;min-height:28px;width:auto;flex:none;box-shadow:none}
+header.hasnet{flex-wrap:wrap}
 </style>
 </head>
 <body>
-<header id="top" hidden><div class="logo" id="lg">L</div><b id="tt">Leah's Store<small id="ts"></small></b><button class="hup" id="hup" aria-label="Actualizar la aplicación" title="Actualizar la aplicación">↻</button></header>
+<header id="top" hidden><div class="logo" id="lg">S</div><b id="tt">Panel de sucursales<small id="ts"></small></b><button class="hup" id="hup" aria-label="Actualizar la aplicación" title="Actualizar la aplicación">↻</button></header>
 <main id="app"></main>
 <nav id="tabs" hidden><a href="#inicio" data-t="inicio"><b>⌂</b>Inicio</a><a href="#solicitudes" data-t="solicitudes"><b>✉</b>Solicitudes<i id="nb" hidden></i></a><a href="#clientes" data-t="clientes"><b>☺</b>Clientes</a><a href="#facturas" data-t="facturas"><b>▤</b>Facturas</a><a href="#avisos" data-t="avisos"><b>✦</b>Avisos<i id="na" hidden></i></a><a href="#cuenta" data-t="cuenta"><b>⚙</b>Cuenta</a></nav>
-<div id="lock" hidden><div class="lbox"><div class="big">L</div><h2>App bloqueada</h2><p class="muted">Escribe tu PIN para seguir.</p><input id="lkp" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"><button class="pri" id="lkb">Desbloquear</button><button id="lkx">Salir de mi cuenta</button></div></div>
+<div id="lock" hidden><div class="lbox"><div class="big" id="lkl">S</div><h2>App bloqueada</h2><p class="muted">Escribe tu PIN para seguir.</p><input id="lkp" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"><button class="pri" id="lkb">Desbloquear</button><button id="lkx">Salir de mi cuenta</button></div></div>
 <div id="msg" hidden role="status"></div>
 <script src="config.js"></script>
 <script>
@@ -105,8 +111,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='v53';
-async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
+const APP_VER='v54';
+async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
@@ -129,14 +135,68 @@ let tab='solicitudes',seg='bandeja',busy=false,offline=false,shown=null,form=nul
 const fdate=s=>{if(!s)return'';s=String(s);if(s.length>10&&/T\d\d:\d\d/.test(s)&&/(Z|[+-]\d\d:?\d\d)$/.test(s)){const d=new Date(s);if(!isNaN(d))return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()}return s.slice(0,10).split('-').reverse().join('/')};
 let timer;
 function say(m){const e=$('#msg');e.textContent=m;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,4500)}
+const NET_SAY=m=>say(m),NET_PING=()=>base?base+'/api/version':'',NET_BACK=()=>{if(token)refresh(true)};
 async function api(path,body,method){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);
  try{
   const r=await fetch(base+path,{method:method||(body?'POST':'GET'),signal:c.signal,cache:'no-store',headers:token?{Authorization:'Bearer '+token}:{},body:body?JSON.stringify(body):undefined});
+  if(!NET.on)netSet(true);
   const d=await r.json();
   if(!r.ok||!d.ok){const e=new Error(d.error||'No se pudo completar.');e.status=r.status;throw e}
   return d;
- }catch(e){if(!e.status)e.message='Sin conexión. Revisa tu internet.';throw e}finally{clearTimeout(t)}
+ }catch(e){if(!e.status){e.message='Sin conexión. Revisa tu internet.';if(NET.on)netSet(false)}throw e}finally{clearTimeout(t)}
+}
+/* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
+const NET={on:navigator.onLine!==false,back:false};
+let netTimer=0,netBusy=false;
+function netEl(){
+ let b=document.getElementById('netbar');
+ if(!b){b=document.createElement('div');b.id='netbar';b.setAttribute('role','status');b.setAttribute('aria-live','polite');b.hidden=true;document.body.appendChild(b)}
+ const h=document.querySelector('header');
+ if(h&&!h.hidden){if(b.parentNode!==h)h.appendChild(b);b.classList.remove('fx')}
+ else{if(b.parentNode!==document.body)document.body.appendChild(b);b.classList.add('fx')}
+ if(h)h.classList.toggle('hasnet',!b.hidden&&b.parentNode===h);
+ return b;
+}
+function netShow(){
+ const b=netEl();clearTimeout(netTimer);
+ if(!NET.on){
+  b.classList.remove('on');b.innerHTML='<span>Sin conexión · ves lo último guardado</span><button id="netre" type="button">Reconectar</button>';b.hidden=false;
+  document.getElementById('netre').onclick=()=>netCheck(true);
+ }else if(NET.back){
+  b.classList.add('on');b.innerHTML='<span>De nuevo en línea</span>';b.hidden=false;
+  netTimer=setTimeout(()=>{NET.back=false;b.hidden=true;netEl()},3000);
+ }else b.hidden=true;
+ netEl();
+}
+function netSet(on,manual){
+ const was=NET.on;NET.on=on;document.body.classList.toggle('off',!on);
+ if(!on){NET.back=false;netShow();if(manual)NET_SAY('Todavía sin conexión.')}
+ else if(!was){NET.back=true;netShow();try{NET_BACK()}catch(e){}}
+ else if(manual)NET_SAY('Conexión correcta.');
+}
+async function netCheck(manual){
+ if(netBusy)return NET.on;netBusy=true;
+ const bt=document.getElementById('netre');if(bt){bt.disabled=true;bt.textContent='Probando…'}
+ let ok=navigator.onLine!==false;const url=NET_PING();
+ if(url){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);const r=await fetch(url+(url.includes('?')?'&':'?')+'_='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);ok=r.status<500}catch(e){ok=false}}
+ netBusy=false;netSet(ok,manual);return ok;
+}
+window.addEventListener('offline',()=>netSet(false));
+window.addEventListener('online',()=>netCheck());
+window.addEventListener('hashchange',()=>{if(!NET.on||NET.back)netShow()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!NET.on)netCheck()});
+setInterval(()=>{if(!NET.on&&document.visibilityState==='visible')netCheck()},20000);
+if(!NET.on)netShow();
+setInterval(()=>{const b=document.getElementById('netbar');if(b&&!b.hidden)netEl()},800);
+/* una actualización borra la copia guardada: sin internet no se intenta, para no dejar la app sin abrir */
+async function netCanUpdate(){
+ try{
+  if(navigator.onLine===false)throw 0;
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),6000),u=NET_PING();
+  /* el service worker contesta desde su copia aunque no haya red: por eso se prueba contra el servidor (o con ?_net, que él deja pasar) */
+  await fetch(u?u+'?_='+Date.now():location.pathname+'?_net=1&_='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);return true}
+ catch(e){NET_SAY('Sin conexión: no se puede actualizar ahora. La app sigue funcionando con lo guardado.');const h=document.getElementById('hup');if(h){h.classList.remove('ask');h.textContent='↻'}return false}
 }
 function logout(){unlock();['suc-lock','suc-activo','suc-fallos'].forEach(k=>write(k,null));token=null;me=null;sols=[];clients=[];avisos=[];['suc-ficha','suc-yo','suc-sols','suc-clientes','suc-avisos','suc-prefs','suc-cuenta','suc-facturas','suc-resumen','suc-resp'].forEach(k=>write(k,null));location.hash='';show()}
 /* bloqueo automático: pide el PIN al volver si pasó el tiempo elegido (igual que en la app de clientes) */
@@ -183,8 +243,8 @@ function applyStyle(){
 matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(prefs().tema==='auto')applyStyle()});
 function skin(){applyStyle();
  const lg=$('#lg'),L=me&&me.marca&&me.marca.logo;
- if(/^data:image\//.test(L||'')){if(!lg.classList.contains('img')||lg.firstChild.src!==L){lg.className='logo img';lg.innerHTML=`<img alt="" src="${esc(L)}">`}}else{lg.className='logo';lg.textContent=((me&&me.nombre)||'L').trim().charAt(0).toUpperCase()}
- $('#tt').firstChild.textContent=(me&&me.nombre)||"Leah's Store";$('#ts').textContent=me&&me.prueba?'SUCURSAL DE PRUEBA · nada de esto es real':[(me&&me.marca&&me.marca.responsable)?'Responsable: '+me.marca.responsable:'',(me&&me.marca&&me.marca.lema)||''].filter(Boolean).join(' · ')||'Panel de la sucursal'}
+ if(/^data:image\//.test(L||'')){if(!lg.classList.contains('img')||lg.firstChild.src!==L){lg.className='logo img';lg.innerHTML=`<img alt="" src="${esc(L)}">`}}else{lg.className='logo';lg.textContent=((me&&me.nombre)||'S').trim().charAt(0).toUpperCase()}
+ $('#tt').firstChild.textContent=(me&&me.nombre)||'Panel de sucursales';{const lk=$('#lkl');if(lk)lk.textContent=((me&&me.nombre)||'S').trim().charAt(0).toUpperCase()}$('#ts').textContent=me&&me.prueba?'SUCURSAL DE PRUEBA · nada de esto es real':[(me&&me.marca&&me.marca.responsable)?'Responsable: '+me.marca.responsable:'',(me&&me.marca&&me.marca.lema)||''].filter(Boolean).join(' · ')||'Panel de la sucursal'}
 async function refresh(loud){
  if(!token||busy)return;busy=true;
  try{
@@ -206,16 +266,32 @@ const safeUrl=u=>/^https?:\/\//i.test(u)?u:'';
 const ETAPA={'bandeja':['Por revisar','c-bandeja'],'con-dueno':['Con el dueño','c-con-dueno'],'aprobada':['Aprobada','c-aprobada'],'rechazada':['Rechazada','c-rechazada'],'cancelada':['Cancelada','c-cancelada']};
 
 /* ---------- entrada ---------- */
+/* La entrada es neutra. Solo muestra una marca si el enlace trae el código de la sucursal (?s=...) o si este teléfono ya la usó. */
+function loginCode(){
+ try{const q=new URLSearchParams(location.search).get('s');if(q&&/^[\w-]{1,40}$/.test(q)){if(q!==read('suc-code')){write('suc-marca',null)}write('suc-code',q);return q}}catch(e){}
+ return read('suc-code')||'';
+}
+async function loginBrand(code){
+ try{
+  const r=await fetch(`${base}/api/marca/${encodeURIComponent(code)}`,{cache:'no-store'}),d=await r.json().catch(()=>({}));
+  if(r.status===404){write('suc-code',null);write('suc-marca',null);return true}
+  if(!r.ok||!d.ok)return false;
+  write('suc-marca',{id:code,nombre:d.nombre,color:d.color,logo:d.logo||''});return true;
+ }catch(e){return false}
+}
 function loginView(){
  $('#top').hidden=true;$('#tabs').hidden=true;
- document.documentElement.style.setProperty('--pk','#d6336c');
- app.innerHTML=`<div class="login"><div class="big">L</div><h1>Leah's Store</h1><p>Panel de la sucursal. Entra con tu teléfono y tu PIN.</p>
+ const code=loginCode(),mk=read('suc-marca'),m=code&&mk&&mk.id===code?mk:null;
+ document.documentElement.style.setProperty('--pk',m&&/^#[0-9a-fA-F]{6}$/.test(m.color||'')?m.color:'#5b6475');
+ const big=m&&/^data:image\//.test(m.logo||'')?`<div class="big img"><img alt="" src="${esc(m.logo)}"></div>`:`<div class="big">${esc(((m&&m.nombre)||'S').trim().charAt(0).toUpperCase())}</div>`;
+ if(code&&!m&&base&&!loginView.busy){loginView.busy=1;loginBrand(code).then(ch=>{loginView.busy=0;if(ch&&!token&&$('#fl')&&!$('#tel').value)loginView()})}
+ app.innerHTML=`<div class="login">${big}<h1>${esc(m?m.nombre:'Panel de sucursales')}</h1><p>Entra con tu teléfono y tu PIN.</p>
  <form id="fl"><label for="tel">Tu teléfono</label><input id="tel" inputmode="tel" autocomplete="tel" placeholder="5xxxxxxx">
  <label for="pin">PIN de 6 números</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
  <button class="pri" id="go" type="submit">Entrar</button></form></div>`;
  $('#fl').onsubmit=async e=>{
   e.preventDefault();$('#go').disabled=true;$('#go').textContent='Entrando…';
-  try{const d=await api('/api/sucursal/entrar',{telefono:$('#tel').value,pin:$('#pin').value});token=d.ficha;write('suc-ficha',token);await setLock($('#pin').value.trim());stamp();location.hash='#inicio';await refresh();}
+  try{const d=await api('/api/sucursal/entrar',{telefono:$('#tel').value,pin:$('#pin').value});token=d.ficha;write('suc-ficha',token);write('suc-code',null);await setLock($('#pin').value.trim());stamp();location.hash='#inicio';await refresh();}
   catch(err){say(err.message);$('#go').disabled=false;$('#go').textContent='Entrar'}
  };
 }
@@ -296,7 +372,7 @@ function clientsView(){
 const clientLink=()=>{const e=String(me&&me.marca&&me.marca.enlace||'').replace(/[?#].*$/,'');return e?(e.endsWith('/')?e:e+'/')+(me.id?'?s='+encodeURIComponent(me.id):''):''};
 function accessText(c,pin){
  const link=clientLink();
- return `Hola ${c.nombre.split(' ')[0]}, soy de ${me?me.nombre:"Leah's Store"}. Ya tienes tu acceso para hacer y seguir tus pedidos.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${c.telefono}\nPIN: ${pin}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`;
+ return `Hola ${c.nombre.split(' ')[0]}, soy de ${me?me.nombre:'la tienda'}. Ya tienes tu acceso para hacer y seguir tus pedidos.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${c.telefono}\nPIN: ${pin}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`;
 }
 function pinCard(c,pin){
  return `<div class="card"><small>PIN de ${esc(c.nombre)}. Solo se muestra ahora, anótalo o envíalo:</small><div class="pin">${esc(pin)}</div>
@@ -506,7 +582,7 @@ async function drawFactura(x){
  g.fillStyle=col;g.fillRect(0,H-14,W,14);
  return cv;
 }
-/* pedir al dueño que anule una factura de pedido (ella no puede borrarla: la hace el dueño) */
+/* pedir al dueño que anule una factura de pedido (la sucursal no puede borrarla: la hace el dueño) */
 async function petirAnular(x){
  const box=$('#shxb'),btn=$('#shx');if(!box||!btn)return;
  let lista=[];try{lista=(await api('/api/sucursal/peticiones',{})).peticiones||[]}catch(e){}
@@ -721,7 +797,7 @@ function accountView(){
  loadCuenta().then(d=>{if($('#ctn'))pintaCta(d)}).catch(()=>{if($('#ctn')&&!(cuenta&&cuenta.reglas))$('#ctn').innerHTML='<small>No se pudo cargar. Revisa tu conexión.</small>'});
  $('#rmb').onclick=()=>{
   $('#rmb').hidden=true;
-  $('#rmf').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">Nueva remesa</h4><small>Registra lo que ya enviaste al dueño. Él la confirma cuando le llegue.</small>
+  $('#rmf').innerHTML=`<div class="card"><h4 style="margin:0 0 6px">Nueva remesa</h4><small>Registra lo que ya enviaste al dueño. El dueño la confirma cuando le llegue.</small>
   <label for="rm1">Cómo la enviaste</label><select id="rm1"><option>Zelle</option><option>PayPal</option><option>Transferencia CUP</option></select>
   <div id="rmd"></div>
   <label for="rm2" id="rm2l">Monto enviado (USD)</label><input id="rm2" inputmode="decimal">
@@ -759,6 +835,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-14-conexion',fecha:'2026-12-14T23:30:00Z',titulo:'Novedad: aviso de falta de conexión',texto:'Si te quedas sin internet aparece una franja arriba con el botón Reconectar. Sin conexión puedes ver lo último guardado, pero no hacer cambios. Además, el dueño puede eliminar clientes de la sucursal avisándote el motivo.'},
  {id:'app-2026-12-14-revision',fecha:'2026-12-14T23:00:00Z',titulo:'Novedad: tus clientes aceptan o piden cambios',texto:'Ahora tus clientes pueden aceptar sus facturas de pedido, pedir cambios o rechazarlas. En Facturas ves el estado de cada una (aceptada, pide cambios, rechazada). Si rechaza, el dueño cancela el pedido. Si cambian artículos o precios después, el cliente debe revisarla otra vez.'},
  {id:'app-2026-12-14-publicar',fecha:'2026-12-14T21:00:00Z',titulo:'Novedad: tú publicas las facturas de pedido',texto:'Cuando el dueño apruebe un pedido y le ponga precios, la factura te llega primero a ti (en Inicio y en Facturas, marcada "Por publicar"). Ves el total con y sin cargos según cómo pague el cliente (Zelle o PayPal, efectivo USD, CUP) y, cuando todo esté bien, tocas "Publicar al cliente". Hasta entonces tu cliente no la ve. También te llegan así los pedidos de clientes que hicieron su solicitud por tu provincia.'},
  {id:'app-2026-12-14-mejoras',fecha:'2026-12-14T15:00:00Z',titulo:'Novedad: facturas completas y cobros automáticos',texto:'Las facturas ya no cortan los nombres de los artículos ni las notas: se ven completas. Las facturas de pedido de tus clientes ahora incluyen, solas, cómo pagar según los cobros que configuraste en Cuenta. Además, si el dueño cancela o borra un pedido, desaparece de tu panel y ya no cuenta como deuda. Tu nombre como responsable se muestra en el encabezado.'},
@@ -770,7 +847,7 @@ const APP_NEWS=[
  {id:'app-2026-12-12-cuenta',fecha:'2026-12-12T23:00:00Z',titulo:'Novedad: tu pestaña Cuenta, más ordenada',texto:'Ahora Cuenta tiene secciones que se abren y se cierran: tu cuenta con el dueño, cargos y tasa de cambio, y personalización y seguridad. Así hay menos que deslizar.'},
  {id:'app-2026-12-12-resumen',fecha:'2026-12-12T22:00:00Z',titulo:'Novedad: resumen de tu negocio en Inicio',texto:'En Inicio ahora ves un resumen con lo facturado, lo cobrado, tu ganancia, las libras y los pedidos cobrados. Cambia entre Hoy, 7 días, Mes, Año y Todo.'},
  {id:'app-2026-12-12-corregir',fecha:'2026-12-12T21:00:00Z',titulo:'Novedad: el dueño puede corregir envíos y cobros',texto:'Si un envío o un cobro se registró por error, el dueño también puede anularlo desde su app y tu saldo se corrige solo. Tú sigues pudiendo anular los tuyos.'},
- {id:'app-2026-12-12-votos',fecha:'2026-12-12T20:00:00Z',titulo:'Novedad: responde los avisos del dueño',texto:'En los avisos del dueño ahora puedes marcarlos como leídos o votar 👍 o 👎. Si quieres, puedes enviarle una sugerencia o hablar con él por la app, WhatsApp, SMS, llamada o correo. No es obligatorio: puedes votar y ya.'},
+ {id:'app-2026-12-12-votos',fecha:'2026-12-12T20:00:00Z',titulo:'Novedad: responde los avisos del dueño',texto:'En los avisos del dueño ahora puedes marcarlos como leídos o votar 👍 o 👎. Si quieres, puedes enviarle una sugerencia o hablar con el dueño por la app, WhatsApp, SMS, llamada o correo. No es obligatorio: puedes votar y ya.'},
  {id:'app-2026-12-12-remesa-cuenta',fecha:'2026-12-12T18:30:00Z',titulo:'Novedad: a qué cuenta enviar tus remesas',texto:'Al registrar una remesa ahora ves la cuenta del dueño (Zelle, PayPal o transferencia) con un botón para copiarla. El dueño ve a qué cuenta dijiste que la enviaste y confirma que le llegó.'},
  {id:'app-2026-12-12-inicio',fecha:'2026-12-12T18:00:00Z',titulo:'Novedad: pantalla de Inicio',texto:'Ahora la app abre en Inicio: ves de un vistazo las solicitudes por revisar, las facturas por cobrar, tu saldo con el dueño y los avisos nuevos, con accesos rápidos para crear un cliente o registrar una remesa.'},
  {id:'app-2026-12-12-bloqueo',fecha:'2026-12-12T17:45:00Z',titulo:'Novedad: PIN y bloqueo automático',texto:'Tu app ahora se bloquea sola y te pide tu PIN al volver, igual que la app de los clientes. Elige el tiempo en Cuenta > Bloqueo de la app (Nunca, 30 segundos, 1, 5 o 15 minutos) o toca "Bloquear ahora".\n\nLa primera vez tendrás que entrar de nuevo con tu teléfono y tu PIN.'},
