@@ -18,7 +18,8 @@ header .logo{width:42px;height:42px;border-radius:12px;background:var(--pk);disp
 header b{font:700 18px Georgia,serif;flex:1;min-width:0}
 header small{display:block;font:12px system-ui;color:#ffb8d1;font-weight:400}
 main{max-width:520px;margin:0 auto;padding:18px 16px calc(104px + env(safe-area-inset-bottom,0px));animation:in .16s ease-out}
-@keyframes in{from{opacity:0;transform:translateX(24px)}}
+@keyframes in{from{opacity:0}}
+html,body{overflow-x:clip}
 @media (prefers-reduced-motion:reduce){main{animation:none}}
 h2{font:700 23px Georgia,serif;margin:2px 0 14px}
 h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--pk-t);margin:22px 0 10px}
