@@ -137,7 +137,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='0.10.4 (beta)';
+const APP_VER='0.10.5 (beta)';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -289,7 +289,8 @@ function skin(){applyStyle();
 async function refresh(loud){
  if(!token||busy)return;busy=true;
  try{
-  const [y,s,c,av]=await Promise.all([api('/api/sucursal/yo'),api('/api/sucursal/solicitudes'),api('/api/sucursal/clientes'),api('/api/sucursal/avisos').catch(()=>({avisos:avisos}))]);
+  const [y,s,c,av,rg]=await Promise.all([api('/api/sucursal/yo'),api('/api/sucursal/solicitudes'),api('/api/sucursal/clientes'),api('/api/sucursal/avisos').catch(()=>({avisos:avisos})),api('/api/sucursal/registros').catch(()=>({registros:regs}))]);
+  regs=rg.registros||[];
   me=y.sucursal;grp=y.grupo||grp;write('suc-grupo',grp);shop=y.tienda||{};sols=s.solicitudes||[];clients=c.clientes||[];avisos=av.avisos||[];offline=false;write('suc-avisos',avisos);syncPrefs(y.prefs);
   write('suc-yo',me);panelBrand();write('suc-tienda',shop);write('suc-sols',sols);write('suc-clientes',clients);
   if(loud)say('Todo al día.');
@@ -299,6 +300,7 @@ async function refresh(loud){
  }
  busy=false;show();
 }
+let regs=[];
 const pending=()=>sols.filter(s=>s.etapa==='bandeja');
 const cname=s=>s.clienteNombre||'Cliente';
 const summary=s=>s.articulos.slice(0,3).map(a=>a.nombre||a.detalle||String(a.enlace||'').replace(/^https?:\/\//,'').slice(0,40)||a.tienda).join(', ');
@@ -347,6 +349,7 @@ function homeView(){
  const tile=(href,t,v,sub,al)=>`<a href="${href}"${al?' class="al"':''}><span>${t}</span><b>${v}</b><small>${sub||'&nbsp;'}</small></a>`;
  const items=[];
  facts.filter(x=>x.espera&&!x.cancelado).slice(0,3).forEach(x=>items.push(`<a class="card" href="#factura-${facts.indexOf(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">${tardaX(x)?'⏰ ':''}Factura por publicar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${esc(x.f.numero)} · ${tardaX(x)?'tu cliente ya espera: '+esc(esperaTxt(x))+'. Publícala cuando puedas':'aplica tus cargos y publícala'}</small></div><b>${esc(x.f.total)}</b></div></a>`));
+ if(regs.length)items.push(`<a class="card" href="#accesos" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Acceso por aprobar</span><div class="row"><b>${regs.length} ${regs.length===1?'persona pide':'personas piden'} acceso</b><small>${esc(regs.slice(0,2).map(x=>x.nombre.split(' ')[0]).join(', '))}</small></div></a>`);
  pending().slice(0,3).forEach(x=>items.push(`<a class="card" href="#sol-${esc(x.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Solicitud por revisar</span><div class="row"><b>${esc(cname(x))}</b><small>${x.articulos.length} artículo${x.articulos.length>1?'s':''}</small></div></a>`));
  const idx=x=>facts.indexOf(x);
  cobrar.slice(0,4).forEach(x=>items.push(`<a class="card" href="#factura-${idx(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Por cobrar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)}</small></div><b>${esc(x.f.resta)}</b></div></a>`));
@@ -1029,6 +1032,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-16-accesos',fecha:'2026-12-16T22:00:00Z',titulo:'Clientes nuevos con enlace de invitación',texto:'Tus clientes ya pueden invitar amigos con su enlace personal. Quien lo abre pide su acceso y te llega a Inicio como «Acceso por aprobar»: al aprobarlo se crea su cliente y su PIN, y se lo envías por WhatsApp.'},
  {id:'app-2026-12-15-sonido',fecha:'2026-12-16T01:00:00Z',titulo:'Sonido en los avisos',texto:'Cuando llega una factura nueva por publicar suena un tonito suave. Puedes apagarlo en Personalizar mi app, en Sonido.'},
  {id:'app-2026-12-15-espera-oculto',fecha:'2026-12-15T23:00:00Z',titulo:'Facturas por publicar y pedidos ocultos',texto:'Si una factura lleva 12 horas o más esperando tu publicación, la app te lo recuerda con ⏰ en Inicio y en Facturas. También verás 🙈 cuando un cliente archive o quite un pedido de su lista (tú lo sigues viendo).'},
  {id:'app-2026-12-15-resumen-pago',fecha:'2026-12-15T21:00:00Z',titulo:'Novedad: el resumen de pago del cliente',texto:'Cuando un cliente avisa que pagó, ahora ves cuánto pagó por cada método y qué quiere hacer con lo que sobra o falta, en la misma factura. Al añadir una especificación a un artículo hay un botón ✅ para confirmarla. Tu app también pasa al número de versión 0.10.0 (beta).'},
@@ -1155,18 +1159,27 @@ function styleView(){
 }
 
 /* ---------- ruteo ---------- */
+function accesosView(){
+ app.innerHTML=`<h2>Solicitudes de acceso</h2><p class="muted">Personas que pidieron entrar a la app desde tu provincia. Al aprobar se crea su cliente y se genera su PIN.</p>
+ ${regs.length?regs.map(r=>`<div class="card"><b>${esc(r.nombre)}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small><small>${esc(r.direccion)}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
+ <div class="actions"><button class="pri" data-ra="${esc(r.id)}">Aprobar y dar acceso</button><button class="del" data-rr="${esc(r.id)}">Rechazar</button></div></div>`).join(''):'<p class="empty">No hay solicitudes por ahora.</p>'}
+ <a class="btn" href="#inicio">Volver</a>`;
+ app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/sucursal/registro/resolver',{id:b.dataset.ra,aprobar:true});await refresh();shown={id:d.id,pin:d.pin};location.hash='#cliente-'+d.id}catch(e){say(e.message);b.disabled=false;refresh()}});
+ app.querySelectorAll('[data-rr]').forEach(b=>b.onclick=async()=>{if(!b.dataset.s){b.dataset.s=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.s;b.textContent='Rechazar'}},4000);return}try{await api('/api/sucursal/registro/resolver',{id:b.dataset.rr,aprobar:false});await refresh();say('Solicitud rechazada.')}catch(e){say(e.message)}});
+}
 function show(){
  if(!token||!me){loginView();return}
  $('#top').hidden=false;$('#tabs').hidden=false;skin();
  const h=location.hash.slice(1)||'inicio';
  const [k,id]=[h.split('-')[0],h.slice(h.indexOf('-')+1)];
- tab=h==='inicio'?'inicio':h==='cumples'?'clientes':['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='facturas'||k==='factura'?'facturas':h==='cuenta'||h==='estilo'||h==='reporte'?'cuenta':h==='avisos'?'avisos':'solicitudes';
+ tab=h==='inicio'?'inicio':h==='cumples'||h==='accesos'?'clientes':['clientes','cliente','nuevo','editar','pedido','fac','envio'].includes(k)?'clientes':h==='facturas'||k==='factura'?'facturas':h==='cuenta'||h==='estilo'||h==='reporte'?'cuenta':h==='avisos'?'avisos':'solicitudes';
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  const n=pending().length;$('#nb').hidden=!n;$('#nb').textContent=n;
  const nu=h==='avisos'?0:unseen().length;$('#na').hidden=!nu;$('#na').textContent=nu;
  if(h==='inicio')homeView();
  else if(h==='clientes')clientsView();
  else if(h==='cumples')bdView();
+ else if(h==='accesos')accesosView();
  else if(h==='nuevo-cliente')clientForm(null);
  else if(k==='cliente')clientView(id);
  else if(h==='facturas')invoicesView();
