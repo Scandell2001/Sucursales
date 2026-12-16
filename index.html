@@ -119,6 +119,7 @@ body.dk :is(main,body.dk #lock,body.dk #undo,body.dk .sheet) :is(button,body.dk 
 
 .plus{display:inline-grid!important;place-items:center;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 50%),linear-gradient(180deg,#4fcf84,#1f9d55)!important;color:#fff!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 16px -8px #1f9d55!important}
 .plus svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round}
+.sendmenu{margin:10px 0 0}.sendmenu summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;min-height:46px;padding:0 14px;border-radius:14px;font-weight:600;background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.38));border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 0 0 1px rgba(22,21,26,.09);color:inherit}.sendmenu summary::-webkit-details-marker{display:none}.sendmenu summary::after{content:"▾";font-size:13px}.sendmenu[open] summary::after{content:"▴"}.sendopts{display:grid;gap:8px;margin-top:8px}.sendopts button{width:100%;margin:0}
 </style>
 </head>
 <body>
@@ -534,11 +535,11 @@ function rcptMsgS(c,r,ch){
  if(ch==='sms')return [hi,`Recibimos tu pago de ${r.monto} (${r.metodo}) de la factura ${r.num}.`,full?'Quedó pagada.':`Saldo pendiente: ${usdT(r.falta)}.`,note,bye].join('\n');
  return ['✅ *PAGO RECIBIDO*',hi,'',`🧾 Factura: *${r.num}*`,`${M_EMO[r.metodo]||'💰'} Método: ${r.metodo}`,`Monto recibido: \`\`\`${r.monto}\`\`\``,`📅 Fecha: ${fdate(r.fecha)}`,'',`*Estado de la factura:* ${full?'Pagada ✅':'Pago parcial'}`,full?'_Sin saldo pendiente._':`_Saldo pendiente: ${usdT(r.falta)}_`,'',note,'',bye].join('\n');
 }
-const sendRowS=pre=>`<div class="actions"><button class="gold" data-${pre}="wa">WhatsApp</button><button data-${pre}="sms">SMS</button><button data-${pre}="call">Llamar</button></div>`;
+const sendRowS=pre=>`<details class="sendmenu"><summary>Cómo enviarlo</summary><div class="sendopts"><button type="button" data-${pre}="wa">WhatsApp</button><button type="button" data-${pre}="sms">SMS</button><button type="button" data-${pre}="call">Llamar</button></div></details>`;
 function sendBindS(pre,c,mk){
  const n='+'+String(c.telefono||'').replace(/\D/g,'').replace(/^(\d{8})$/,'53$1');
  app.querySelectorAll('[data-'+pre+']').forEach(b=>b.onclick=()=>{
-  const ch=b.dataset[pre];
+  const ch=b.dataset[pre];const dt=b.closest('details');if(dt)dt.open=false;
   if(ch==='call')return void(location.href='tel:'+n);
   const t=mk(ch);if(!t)return say('Aún no hay un pago registrado.');
   if(ch==='wa')window.open(waLink(c.telefono,t),'_blank','noopener');else location.href='sms:'+n+'?body='+encodeURIComponent(t);
