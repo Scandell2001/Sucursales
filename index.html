@@ -119,7 +119,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='0.10.1 (beta)';
+const APP_VER='0.10.2 (beta)';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -233,7 +233,22 @@ async function tryUnlock(){
  }
 }
 const hexOk=h=>/^#[0-9a-f]{6}$/i.test(h||'');
-const PREF0={tema:'claro',c:'',t:1,f:'',b:false,i:false,fondo:'suave',ts:0};
+const SNDON=()=>prefs().snd!==0;
+/* sonidos suaves hechos con el propio navegador (sin archivos); se pueden apagar en los ajustes */
+const SND={ctx:null};
+function snd(kind){
+ try{
+  if(!SNDON()||document.hidden)return;
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  SND.ctx=SND.ctx||new C();const c=SND.ctx;if(c.state==='suspended')c.resume();
+  const seq={aviso:[[784,0,.1],[1047,.11,.16]],ok:[[587,0,.07],[784,.08,.07],[1175,.16,.14]],alerta:[[392,0,.14],[330,.16,.2]]}[kind]||[];
+  const t0=c.currentTime+.01;
+  for(const [f,d,l] of seq){const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.16,t0+d+.012);g.gain.exponentialRampToValueAtTime(.0008,t0+d+l);o.connect(g);g.connect(c.destination);o.start(t0+d);o.stop(t0+d+l+.02)}
+ }catch(e){}
+}
+/* el navegador solo deja sonar después del primer toque */
+addEventListener('pointerdown',()=>{try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;SND.ctx=SND.ctx||new C();if(SND.ctx.state==='suspended')SND.ctx.resume()}catch(e){}},{passive:true});
+const PREF0={snd:1,tema:'claro',c:'',t:1,f:'',b:false,i:false,fondo:'suave',ts:0};
 const prefs=()=>Object.assign({},PREF0,read('suc-prefs')||{});
 const baseColor=()=>hexOk(me&&me.marca&&me.marca.color)?me.marca.color:'#d6336c';
 const color=()=>hexOk(prefs().c)?prefs().c:baseColor();
@@ -602,6 +617,7 @@ const tardaX=x=>x.espera&&!x.cancelado&&esperaDe(x)&&Date.now()-esperaDe(x)>=ESP
 async function loadFacts(){const d=await api('/api/sucursal/facturas');facts=(d.facturas||[]).filter(x=>x&&x.f);write('suc-facturas',facts);
  const m=read('suc-espera')||{},nuevo={},now=new Date().toISOString();
  facts.filter(x=>x.espera&&!x.cancelado).forEach(x=>{const k=x.cliente+'|'+x.f.numero;nuevo[k]=m[k]||now});
+ if(Object.keys(m).length||read('suc-espera-ini')){if(Object.keys(nuevo).some(k=>!(k in m)))snd('aviso')}write('suc-espera-ini',1);
  write('suc-espera',nuevo);return facts}
 function invoicesView(){
  const draw=()=>{
@@ -995,6 +1011,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-15-sonido',fecha:'2026-12-16T01:00:00Z',titulo:'Sonido en los avisos',texto:'Cuando llega una factura nueva por publicar suena un tonito suave. Puedes apagarlo en Personalizar mi app, en Sonido.'},
  {id:'app-2026-12-15-espera-oculto',fecha:'2026-12-15T23:00:00Z',titulo:'Facturas por publicar y pedidos ocultos',texto:'Si una factura lleva 12 horas o más esperando tu publicación, la app te lo recuerda con ⏰ en Inicio y en Facturas. También verás 🙈 cuando un cliente archive o quite un pedido de su lista (tú lo sigues viendo).'},
  {id:'app-2026-12-15-resumen-pago',fecha:'2026-12-15T21:00:00Z',titulo:'Novedad: el resumen de pago del cliente',texto:'Cuando un cliente avisa que pagó, ahora ves cuánto pagó por cada método y qué quiere hacer con lo que sobra o falta, en la misma factura. Al añadir una especificación a un artículo hay un botón ✅ para confirmarla. Tu app también pasa al número de versión 0.10.0 (beta).'},
  {id:'app-2026-12-15-cobro-msg',fecha:'2026-12-15T19:00:00Z',titulo:'Novedad: mensajes de cobro y comprobantes',texto:'En cada factura con saldo ahora hay botones para escribirle a tu cliente por WhatsApp o SMS con el total y los datos de pago de lo que eligió, y al guardar un pago puedes enviarle el comprobante. Pon tus cuentas y cambia las plantillas en Mi cuenta > Mensajes a mis clientes. Si tu cliente avisa que ya pagó, lo verás en su factura.'},
@@ -1094,6 +1111,8 @@ function styleView(){
  app.innerHTML=`<h2>Personalizar mi app</h2>
  <p class="muted">Los cambios se ven al instante y se guardan en tu cuenta, para cualquier teléfono.</p>
  <h3>Tema</h3>${seg('data-th',[['Claro','claro'],['Oscuro','oscuro'],['Automático','auto']],e.tema)}
+ <h3>Sonido</h3>
+ <label class="card tg"><span style="font-size:15px">Sonido en los avisos</span><input type="checkbox" id="sndck" ${e.snd!==0?'checked':''}></label>
  <h3>Color</h3><div class="sw"><button data-c="" class="${cur?'':'on'}" style="background:${base}" aria-label="Color de mi sucursal"></button>
  ${PALETA.filter(([n,h])=>h.toLowerCase()!==base.toLowerCase()).map(([n,h])=>`<button data-c="${h}" class="${cur.toLowerCase()===h?'on':''}" style="background:${h}" aria-label="${n}"></button>`).join('')}
  <label class="oc" title="Otro color"><input type="color" id="oc" value="${cur||base}" aria-label="Otro color"></label></div>
@@ -1112,6 +1131,7 @@ function styleView(){
  $('#oc').oninput=ev=>{write('suc-prefs',Object.assign(prefs(),{c:ev.target.value}));applyStyle()};$('#oc').onchange=ev=>save({c:ev.target.value});
  on('[data-fo]',b=>save({fondo:b.dataset.fo}));on('[data-t]',b=>save({t:+b.dataset.t}));on('[data-f]',b=>save({f:b.dataset.f}));
  on('[data-s]',b=>{const k=b.dataset.s;save({[k]:!prefs()[k]})});
+ $('#sndck').onchange=ev=>{savePrefs({snd:ev.target.checked?1:0});if(ev.target.checked)snd('aviso')};
  $('#rst').onclick=()=>{savePrefs({...PREF0});styleView();say('Listo. Todo volvió a como estaba.')};
  $('#demo').onclick=()=>say('Así se verán tus botones.');
 }
