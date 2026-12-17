@@ -82,7 +82,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 .fresh{border-color:var(--pk)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--pk),transparent 75%),var(--shadow)}.bdrow{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;gap:8px;margin:0 0 12px}.bdrow select,.bdrow input{margin:0;min-width:0}
 .tagc{display:inline-block;font-size:11px;font-weight:700;color:var(--pk-t);background:var(--pk-soft);border-radius:10px;padding:1px 8px;margin-bottom:4px}
-.sw{display:flex;gap:10px;flex-wrap:wrap}.sw button{width:44px;height:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(23,21,26,.25)}.sw button.on{box-shadow:0 0 0 3px var(--ink)}
+.sw{display:flex;gap:10px;flex-wrap:wrap}:is(main,#lock) .sw button[data-c]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){background:var(--sw)!important;border:3px solid #fff!important;box-shadow:0 0 0 1px rgba(23,21,26,.25)!important}:is(main,#lock) .sw button[data-c].on:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){box-shadow:0 0 0 3px var(--ink)!important}body.dk :is(main,#lock) .sw button[data-c]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){border-color:#17161b!important}.sw button{width:44px;height:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(23,21,26,.25)}.sw button.on{box-shadow:0 0 0 3px var(--ink)}
 .sw label.oc{position:relative;width:44px;height:44px;margin:0;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px rgba(23,21,26,.25);background:conic-gradient(#e33,#fd3,#3c6,#39f,#a4f,#e33)}.sw label.oc input{position:absolute;inset:-8px;width:70px;height:70px;opacity:0;cursor:pointer}
 .seg.w{display:flex;flex-wrap:wrap}.seg.w button{flex:1 1 0;min-width:80px;width:auto}
 body.fl{background:var(--bg1)}
@@ -137,7 +137,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='0.10.8 (beta)';
+const APP_VER='0.10.9 (beta)';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}try{localStorage.setItem('keep-place',String(Date.now()))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -350,6 +350,8 @@ function homeView(){
  const tile=(href,t,v,sub,al)=>`<a href="${href}"${al?' class="al"':''}><span>${t}</span><b>${v}</b><small>${sub||'&nbsp;'}</small></a>`;
  const items=[];
  facts.filter(x=>x.espera&&!x.cancelado).slice(0,3).forEach(x=>items.push(`<a class="card" href="#factura-${facts.indexOf(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">${tardaX(x)?'⏰ ':''}Factura por publicar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${esc(x.f.numero)} · ${tardaX(x)?'tu cliente ya espera: '+esc(esperaTxt(x))+'. Publícala cuando puedas':'aplica tus cargos y publícala'}</small></div><b>${esc(x.f.total)}</b></div></a>`));
+ clients.filter(c=>c.cumpleSol&&c.cumpleSol.nuevo).slice(0,3).forEach(c=>items.push(`<a class="card" href="#cumples" style="display:block;color:inherit;text-decoration:none"><span class="tagc">🎂 Cambio de cumpleaños</span><div class="row"><b>${esc(c.nombre)}</b><small>Pide cambiarlo · revisar</small></div></a>`));
+ clients.filter(c=>c.telSol&&c.telSol.nuevo).slice(0,3).forEach(c=>items.push(`<a class="card" href="#cumples" style="display:block;color:inherit;text-decoration:none"><span class="tagc">📱 Cambio de teléfono</span><div class="row"><b>${esc(c.nombre)}</b><small>Pide cambiarlo · revisar</small></div></a>`));
  if(regs.length)items.push(`<a class="card" href="#accesos" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Acceso por aprobar</span><div class="row"><b>${regs.length} ${regs.length===1?'persona pide':'personas piden'} acceso</b><small>${esc(regs.slice(0,2).map(x=>x.nombre.split(' ')[0]).join(', '))}</small></div></a>`);
  pending().slice(0,3).forEach(x=>items.push(`<a class="card" href="#sol-${esc(x.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Solicitud por revisar</span><div class="row"><b>${esc(cname(x))}</b><small>${x.articulos.length} artículo${x.articulos.length>1?'s':''}</small></div></a>`));
  const idx=x=>facts.indexOf(x);
@@ -408,9 +410,15 @@ function solView(id){
 /* ---------- clientes ---------- */
 function bdView(){
  const l=bdList(31);
- app.innerHTML=`<h2>Cumpleaños</h2><p class="muted">Tus clientes que cumplen años en los próximos 30 días.</p>
+ const sol=clients.filter(c=>c.cumpleSol&&c.cumpleSol.nuevo);
+ const tsol=clients.filter(c=>c.telSol&&c.telSol.nuevo);
+ const telH=tsol.length?`<h3>Cambios de teléfono por revisar</h3>${tsol.map(c=>`<div class="card" style="display:block"><b>${esc(c.nombre)}</b><small style="display:block">Teléfono ahora: ${esc(c.telefono)} · Pide: <b>${esc(c.telSol.nuevo)}</b></small><small style="display:block">Motivo: «${esc(c.telSol.motivo||'')}»</small><div class="actions"><button class="pri" data-tsa="${esc(c.id)}">Aprobar</button><button data-tsr="${esc(c.id)}">Rechazar</button></div></div>`).join('')}`:'';
+ const solH=sol.length?`<h3>Cambios de cumpleaños por revisar</h3>${sol.map(c=>`<div class="card" style="display:block"><b>${esc(c.nombre)}</b><small style="display:block">Ahora: ${esc(bdText(c.cumple))} · Pide: <b>${esc(bdText(c.cumpleSol.nuevo))}</b></small><small style="display:block">Motivo: «${esc(c.cumpleSol.motivo||'')}»</small><div class="actions"><button class="pri" data-bsa="${esc(c.id)}">Aprobar</button><button data-bsr="${esc(c.id)}">Rechazar</button></div></div>`).join('')}`:'';
+ app.innerHTML=`<h2>Cumpleaños</h2>${telH}${solH}<p class="muted">Tus clientes que cumplen años en los próximos 30 días.</p>
  ${l.map(({c,b})=>`<div class="card"><div><b>${esc(c.nombre)}</b><small>${b.days===0?'¡Hoy!':esc(bdText(c.cumple))+' · '+bdWhen(b.days)}${b.age?' · cumple '+b.age:''}</small></div><a class="btn" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,'¡Feliz cumpleaños, '+String(c.nombre||'').split(' ')[0]+'! 🎂 De parte de todos en '+(me?me.nombre:'la tienda')+' te deseamos un día lleno de alegría.'))}">Felicitar por WhatsApp</a></div>`).join('')||'<div class="card">Nadie cumple años en los próximos 30 días. Puedes anotar el cumpleaños de cada cliente en Editar datos.</div>'}
  <a class="btn" href="#clientes">Volver a clientes</a>`;
+ app.querySelectorAll('[data-tsa],[data-tsr]').forEach(b=>b.onclick=async()=>{const ap=b.dataset.tsa!==undefined;b.disabled=true;try{await api('/api/sucursal/tel-sol',{id:b.dataset.tsa||b.dataset.tsr,aprobar:ap});await refresh();say(ap?'Teléfono cambiado.':'Solicitud rechazada.');bdView()}catch(e){say(e.message);b.disabled=false}});
+ app.querySelectorAll('[data-bsa],[data-bsr]').forEach(b=>b.onclick=async()=>{const ap=b.dataset.bsa!==undefined;b.disabled=true;try{await api('/api/sucursal/cumple-sol',{id:b.dataset.bsa||b.dataset.bsr,aprobar:ap});await refresh();say(ap?'Cambio aprobado.':'Solicitud rechazada.');bdView()}catch(e){say(e.message);b.disabled=false}});
 }
 const isNewC=c=>!!(c.alta&&(Date.now()-new Date(c.alta).getTime())<3*864e5);
 const ORIG_TXT={referido:'por el enlace de un cliente',enlace:'por el enlace de la tienda',app:'desde la app',sucursal:'por tu enlace'};
@@ -420,7 +428,7 @@ function clientsView(){
  app.innerHTML=`<h2>Mis clientes</h2><a class="btn pri" href="#nuevo-cliente" style="margin:0 0 12px">Nuevo cliente</a><a class="btn" href="#cumples" style="margin:0 0 12px">🎂 Cumpleaños</a>
  <input id="q" type="search" placeholder="Buscar por nombre o teléfono" value="${esc(search)}">
  <div style="height:12px"></div>
- ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}${isNewC(c)?' <span class="chip c-aprobada">Nuevo</span>':''}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
+ ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}${isNewC(c)?' <span class="chip c-aprobada">Nuevo</span>':''}${c.completo===false?' <span class="chip c-con-dueno">Datos incompletos</span>':''}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
  $('#q').oninput=e=>{search=e.target.value;const p=e.target.selectionStart;clientsView();$('#q').focus();$('#q').setSelectionRange(p,p)};
 }
 const clientLink=()=>{const e=String(me&&me.marca&&me.marca.enlace||'').replace(/[?#].*$/,'');return e?(e.endsWith('/')?e:e+'/')+(me.id?'?s='+encodeURIComponent(me.id):''):''};
@@ -1051,6 +1059,7 @@ const APP_NEWS=[
  {id:'app-2026-12-15-grupo',fecha:'2026-12-15T18:00:00Z',titulo:'Novedad: grupo de WhatsApp para tus clientes',texto:'En Mi cuenta > Grupo de WhatsApp pega el enlace de tu grupo. Tus clientes lo verán en su app y podrán pedírtelo; si varios lo piden, verás un solo aviso con el total.'},
  {id:'app-2026-12-15-diseno',fecha:'2026-12-15T12:00:00Z',titulo:'Novedad: nuevo diseño',texto:'Actualizamos el diseño: iconos nuevos en la barra de abajo, botones secundarios más suaves, casillas más fáciles de tocar y textos más legibles.'},
  {id:'app-2026-12-14-reportes',fecha:'2026-12-15T04:30:00Z',titulo:'Novedad: comentarios y reportes',texto:'En Cuenta > Enviar un comentario o reporte puedes mandar al dueño un error, una sugerencia, una queja o una pregunta, con captura de pantalla si quieres. Ahí mismo ves su respuesta y el estado (Recibido, En revisión o Resuelto) y puedes valorarla con 👍 o 👎. Máximo 5 al día.'},
+ {id:'app-2026-12-17-cambios',fecha:'2026-12-17T05:00:00Z',titulo:'Novedad: cambios de cumpleaños y teléfono de tus clientes',texto:'Si un cliente quiere cambiar su cumpleaños o su teléfono, te llega una solicitud en Cumpleaños (y en Inicio) para aprobarla o rechazarla. En Mis clientes verás la etiqueta «Datos incompletos» en quien aún no actualizó su dirección.'},
  {id:'app-2026-12-14-cumples',fecha:'2026-12-15T02:00:00Z',titulo:'Novedad: cumpleaños de tus clientes',texto:'Ahora puedes anotar el cumpleaños de cada cliente en Editar datos (día y mes; el año es opcional), y tus clientes también pueden ponerlo ellos en su cuenta. Te avisamos aquí 7 días antes, el día anterior y el mismo día. En Clientes > Cumpleaños ves quién cumple en el mes y lo felicitas por WhatsApp con un toque. Solo ves los cumpleaños de tus clientes.'},
  {id:'app-2026-12-14-cargos',fecha:'2026-12-15T01:00:00Z',titulo:'Novedad: % de cargo también en pesos y desglose en la factura',texto:'En Cuenta > Cargos ahora pones un % de cargo para Efectivo CUP y Tarjeta/Transferencia CUP, igual que para Efectivo USD, y las tasas de cambio están en una sección aparte. La factura calcula el total con la tasa y muestra el cargo como línea propia (por ejemplo "100 USD + cargo 10%: 10 USD"). Además, tus clientes eligen cómo van a pagar al hacer el pedido y su factura solo muestra esos métodos; lo ves en cada solicitud.'},
  {id:'app-2026-12-14-conexion',fecha:'2026-12-14T23:30:00Z',titulo:'Novedad: aviso de falta de conexión',texto:'Si te quedas sin internet aparece una franja arriba con el botón Reconectar. Sin conexión puedes ver lo último guardado, pero no hacer cambios. Además, el dueño puede eliminar clientes de la sucursal avisándote el motivo.'},
@@ -1146,8 +1155,8 @@ function styleView(){
  <h3>Tema</h3>${seg('data-th',[['Claro','claro'],['Oscuro','oscuro'],['Automático','auto']],e.tema)}
  <h3>Sonido</h3>
  <label class="card tg"><span style="font-size:15px">Sonido en los avisos</span><input type="checkbox" id="sndck" ${e.snd!==0?'checked':''}></label>
- <h3>Color</h3><div class="sw"><button data-c="" class="${cur?'':'on'}" style="background:${base}" aria-label="Color de mi sucursal"></button>
- ${PALETA.filter(([n,h])=>h.toLowerCase()!==base.toLowerCase()).map(([n,h])=>`<button data-c="${h}" class="${cur.toLowerCase()===h?'on':''}" style="background:${h}" aria-label="${n}"></button>`).join('')}
+ <h3>Color</h3><div class="sw"><button data-c="" class="${cur?'':'on'}" style="--sw:${base}" aria-label="Color de mi sucursal"></button>
+ ${PALETA.filter(([n,h])=>h.toLowerCase()!==base.toLowerCase()).map(([n,h])=>`<button data-c="${h}" class="${cur.toLowerCase()===h?'on':''}" style="--sw:${h}" aria-label="${n}"></button>`).join('')}
  <label class="oc" title="Otro color"><input type="color" id="oc" value="${cur||base}" aria-label="Otro color"></label></div>
  <p class="muted" style="margin-top:8px">El primero es el color de tu sucursal.</p>
  <h3>Fondo</h3>${seg('data-fo',[['Suave','suave'],['Liso','liso'],['Puntos','puntos']],e.fondo)}
