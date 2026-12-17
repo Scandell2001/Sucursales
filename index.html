@@ -353,6 +353,7 @@ function homeView(){
  facts.filter(x=>x.espera&&!x.cancelado).slice(0,3).forEach(x=>items.push(`<a class="card" href="#factura-${facts.indexOf(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">${tardaX(x)?'⏰ ':''}Factura por publicar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${esc(x.f.numero)} · ${tardaX(x)?'tu cliente ya espera: '+esc(esperaTxt(x))+'. Publícala cuando puedas':'aplica tus cargos y publícala'}</small></div><b>${esc(x.f.total)}</b></div></a>`));
  clients.filter(c=>c.cumpleSol&&c.cumpleSol.nuevo).slice(0,3).forEach(c=>items.push(`<a class="card" href="#cumples" style="display:block;color:inherit;text-decoration:none"><span class="tagc">🎂 Cambio de cumpleaños</span><div class="row"><b>${esc(c.nombre)}</b><small>Pide cambiarlo · revisar</small></div></a>`));
  clients.filter(c=>c.telSol&&c.telSol.nuevo).slice(0,3).forEach(c=>items.push(`<a class="card" href="#cumples" style="display:block;color:inherit;text-decoration:none"><span class="tagc">📱 Cambio de teléfono</span><div class="row"><b>${esc(c.nombre)}</b><small>Pide cambiarlo · revisar</small></div></a>`));
+ clients.filter(c=>c.sospecha).slice(0,3).forEach(c=>items.push(`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">⚠️ Posible cliente problemático</span><div class="row"><b>${esc(c.nombre)}</b><small>Bloqueado antes por ${esc(c.sospecha.sucursal)}</small></div></a>`));
  if(regs.length)items.push(`<a class="card" href="#accesos" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Acceso por aprobar</span><div class="row"><b>${regs.length} ${regs.length===1?'persona pide':'personas piden'} acceso</b><small>${esc(regs.slice(0,2).map(x=>x.nombre.split(' ')[0]).join(', '))}</small></div></a>`);
  pending().slice(0,3).forEach(x=>items.push(`<a class="card" href="#sol-${esc(x.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Solicitud por revisar</span><div class="row"><b>${esc(cname(x))}</b><small>${x.articulos.length} artículo${x.articulos.length>1?'s':''}</small></div></a>`));
  const idx=x=>facts.indexOf(x);
@@ -469,12 +470,15 @@ function clientForm(c){
  <label for="pv">Provincia</label><select id="pv">${PROVS.map(p=>`<option ${p===p0?'selected':''}>${p}</option>`).join('')}</select>
  <label>Cumpleaños (opcional)</label>${bdPicker(c&&c.cumple)}
  <button class="pri" id="ok" type="submit">${c?'Guardar':'Crear cliente y generar PIN'}</button></form><a class="btn" href="${c?'#cliente-'+esc(c.id):'#clientes'}">Cancelar</a>`;
- $('#tl').onchange=async()=>{
+ const chk=async()=>{
   const w=$('#blkw'),t=$('#tl').value.replace(/\D/g,'');if(!w)return;w.innerHTML='';
-  if(t.length<8||(c&&c.telefono===$('#tl').value))return;
-  try{const d=await api('/api/sucursal/bloqueo/consultar',{telefono:$('#tl').value});
+  if(t.length<8||(c&&c.telefono===$('#tl').value&&c.nombre===$('#nm').value))return;
+  try{const d=await api('/api/sucursal/bloqueo/consultar',{telefono:$('#tl').value,nombre:$('#nm').value,cumple:bdRead()||''});
+   if(!d.bloqueado&&d.sospecha)w.innerHTML=sospCard(d.sospecha);
+   else if(!d.bloqueado&&d.parecido)w.innerHTML='<div class="card" style="border:1.5px solid #c9a24a"><b>⚠️ Este nombre coincide con una persona bloqueada</b><small>Puede ser otra persona. Si crees que es la misma, avisa a la tienda antes de atenderla.</small></div>';
    if(d.bloqueado)w.innerHTML='<div class="card" style="border:1.5px solid #c9a24a"><b>🚫 Este teléfono no se puede registrar</b><small>Motivo: '+esc(d.motivo)+'. La tienda no atiende a esta persona por ahora. Si crees que es un error, avisa a la tienda.</small></div>'}catch(er){}
  };
+ $('#tl').onchange=chk;$('#nm').onchange=chk;app.querySelectorAll('.bdrow select,.bdrow input').forEach(e=>e.onchange=chk);
  $('#fc').onsubmit=async e=>{
   e.preventDefault();$('#ok').disabled=true;
   try{
@@ -487,13 +491,16 @@ function clientForm(c){
   }catch(err){say(err.message);$('#ok').disabled=false}
  };
 }
+let blkPre='';
+const sospCard=(s,ya)=>`<div class="card" style="border:1.5px solid #c9a24a"><b>⚠️ Posible cliente problemático</b><small>Coincide el nombre y el cumpleaños con una persona que fue bloqueada por <b>${esc(s.sucursal)}</b>${s.motivo?` (${esc(s.motivo)})`:''}. Puede ser otra persona.</small><small>${s.telefono?`Ponte en contacto con ${esc(s.sucursal)}: <b>${esc(s.telefono)}</b>. Pregúntale si es la misma persona y por qué la bloqueó.`:'Consúltalo con la tienda.'} Si te lo confirma, propón el bloqueo.</small>${ya||''}</div>`;
 function blkForm(id){
  const c=clients.find(x=>x.id===id);
  if(!c){location.hash='#clientes';return}
  app.innerHTML=`<h2>Proponer bloqueo</h2><p class="muted">Cuéntale a la tienda qué pasó con ${esc(c.nombre)}. La tienda decide. Mientras tanto no cambia nada para el cliente.</p>
- <form id="fb"><label for="bm">Motivo</label><select id="bm"><option value="impago">Pagos pendientes</option><option value="conducta">Trato inadecuado</option><option value="datos">Datos falsos</option><option value="otro">Otro motivo</option></select>
+ <form id="fb"><label for="bm">Motivo</label><select id="bm"><option value="impago">Pagos pendientes</option><option value="conducta">Trato inadecuado</option><option value="datos">Datos falsos</option><option value="otrasuc" >Marcado en otra sucursal</option><option value="otro">Otro motivo</option></select>
  <label for="bd">¿Qué pasó?</label><textarea id="bd" rows="4" maxlength="400" placeholder="Fechas, montos y lo que hablaron"></textarea>
  <button class="pri" id="bok" type="submit">Enviar propuesta</button></form><a class="btn" href="#cliente-${esc(id)}">Cancelar</a>`;
+ if(blkPre){$('#bm').value=blkPre;blkPre=''}
  $('#fb').onsubmit=async e=>{
   e.preventDefault();$('#bok').disabled=true;
   try{await api('/api/sucursal/bloqueo/proponer',{telefono:c.telefono,nombre:c.nombre,motivo:$('#bm').value,detalle:$('#bd').value});say('Propuesta enviada. La tienda la revisará.');location.hash='#bloqueos'}
@@ -738,7 +745,7 @@ async function drawFactura(x){
  const cargos=f.cargos||[];
  const F='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
  const mg=document.createElement('canvas').getContext('2d');
- const itL=lines.map(l=>({t:wrapTxt(mg,l.texto,`600 32px ${F}`,730),d:l.detalle?wrapTxt(mg,l.detalle,`400 25px ${F}`,960):[]}));
+ const itL=lines.map(l=>({t:wrapTxt(mg,l.texto,`600 32px ${F}`,730),d:(l.detalle||(l.desglose||[]).length)?wrapTxt(mg,[l.detalle,...(l.desglose||[]).map(x=>'• '+x.n+': '+x.w)].filter(Boolean).join('\n'),`400 25px ${F}`,960):[]}));
  const itH=itL.reduce((a,l)=>a+96+(l.t.length-1)*40+Math.max(0,l.d.length-1)*32,0);
  const tasaL=f.tasa?wrapTxt(mg,f.tasa,`400 25px ${F}`,960):[],notaL=f.nota?wrapTxt(mg,f.nota,`italic 26px ${F}`,960):[];
  const opL=(f.opcionesPago||[]).length&&f.resta&&f.resta!=='0.00 USD'?f.opcionesPago.map(o=>({m:o.metodo,t:o.total,n:o.cargoMonto?o.base+' + cargo '+o.cargoPct+': '+o.cargoMonto:(o.nota&&o.nota!=='Sin cargo'?o.nota:'')})):[];
@@ -842,7 +849,7 @@ function invoiceView(ref){
   const lista=d.pedidos||[],p=/^\d+$/.test(n)?lista[+n]:lista.find(q=>(q.factura&&q.factura.numero===n)||(q.envio&&q.envio.numero===n));
   if(!c||!p){app.innerHTML='<div class="card">No encontré ese pedido.</div><a class="btn" href="#clientes">Volver</a>';return}
   const box=(f,t)=>f?`<div class="card"><h4 style="margin:0 0 6px">${t} ${esc(f.numero)}${f.anulada?' (anulada)':''}</h4><small>${esc(fdate(f.fecha))} · ${esc(f.estado||'')}</small>
-   ${(f.lineas||[]).map(l=>`<div class="row" style="margin-top:8px"><div>${esc(l.texto)}${l.detalle?`<small>${esc(l.detalle)}</small>`:''}</div><b>${esc(l.importe)}</b></div>`).join('')}
+   ${(f.lineas||[]).map(l=>`<div class="row" style="margin-top:8px"><div>${esc(l.texto)}${l.detalle?`<small>${esc(l.detalle)}</small>`:''}${(l.desglose||[]).map(d=>`<small>• ${esc(d.n)}: ${esc(d.w)}</small>`).join('')}</div><b>${esc(l.importe)}</b></div>`).join('')}
    <hr>${(f.cuentas||[]).map(r=>`<div class="row"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}
    <div class="row"><b>Total</b><b>${esc(f.total)}</b></div>${f.totalCup?`<div class="row"><span>En CUP</span><span>${esc(f.totalCup)}</span></div>`:''}
    ${f.pagado?`<div class="row"><span>Pagado</span><span>${esc(f.pagado)}</span></div>`:''}${(f.cargos||[]).map(c=>`<div class="row"><span>${esc(c.texto)}</span><span>${esc(c.importe)}</span></div>`).join('')}<div class="row"><span>Por pagar</span><b>${esc(f.resta)}</b></div>${f.tasa?`<small>${esc(f.tasa)}</small>`:''}</div>`:'';
@@ -870,6 +877,7 @@ function clientView(id){
  ${pin?pinCard(c,pin):shown&&shown.id===id&&shown.propio?okCard(c):''}
  ${c.origen?`<p class="muted">${isNewC(c)?'<span class="chip c-aprobada">Nuevo</span> ':''}Se registró ${esc(ORIG_TXT[c.origen]||'en la app')}${c.alta?' el '+fdate(c.alta):''}.</p>`:''}
  <div class="card"><small>Teléfono</small><b>${esc(c.telefono)}</b>${c.cumple?`<small style="margin-top:6px">Cumpleaños</small><b>🎂 ${esc(bdText(c.cumple))}${(bdParse(c.cumple)||{}).y?' de '+bdParse(c.cumple).y:''}</b>`:''}<small style="margin-top:6px">Provincia</small><b>${esc(c.provincia||'—')}</b><small style="margin-top:6px">Dirección</small><b>${esc(c.direccion||'—')}</b>${c.correo?`<small style="margin-top:6px">Correo</small><b>${esc(c.correo)}</b>`:''}<small style="margin-top:6px">PIN</small><b>${c.pinPropio?'Lo cambió el propio cliente':'El que tú le diste'}</b></div>
+ ${c.sospecha?sospCard(c.sospecha,`<a class="btn" href="#bloquear-${esc(id)}" data-pre="otrasuc">Proponer bloqueo</a>`):''}
  <div id="fx"></div>
  <a class="btn pri" href="#envio-${esc(id)}">Hacer factura de envío</a>
  <a class="btn" href="#pedido-${esc(id)}">Hacer un pedido para este cliente</a>
@@ -881,6 +889,7 @@ function clientView(id){
  <button id="bc" class="bad">Borrar cliente</button><a class="btn" href="#clientes">Volver</a>`;
  if(fichas[id])$('#fx').innerHTML=fichaHtml(id,fichas[id]);
  loadFicha(id).then(d=>{if($('#fx')&&location.hash==='#cliente-'+id)$('#fx').innerHTML=fichaHtml(id,d)}).catch(()=>{});
+ app.querySelectorAll('[data-pre]').forEach(a=>a.onclick=()=>{blkPre=a.dataset.pre});
  $('#np').onclick=async()=>{
   if(!$('#np').dataset.s){$('#np').dataset.s=1;$('#np').textContent='¿Seguro? Su PIN anterior dejará de servir';setTimeout(()=>{if($('#np')){delete $('#np').dataset.s;$('#np').textContent='Generar un PIN nuevo'}},3500);return}
   try{const d=await api('/api/sucursal/cliente/pin',{id});shown={id,pin:d.pin};clientView(id)}catch(e){say(e.message)}
@@ -914,7 +923,7 @@ async function shrink(file){
 function orderForm(id){
  const c=clients.find(x=>x.id===id);
  if(!c){location.hash='#clientes';return}
- if(!form||form.id!==id)form={id,arts:[blankArt()],nota:'',notaSuc:''};
+ if(!form||form.id!==id)form={id,arts:[blankArt()],nota:'',notaSuc:'',pesoDet:false};
  const arts=form.arts;
  arts.forEach(a=>{if(!a.spq&&specText(a))a.spq='si'});
  app.innerHTML=`<h2>Pedido para ${esc(c.nombre)}</h2><p class="muted">Se envía directo al dueño, sin pasar por tu bandeja.</p>
@@ -932,6 +941,7 @@ function orderForm(id){
  ${a.foto?`<img class="thumb" src="${a.foto}" alt="Foto del artículo ${i+1}"><button data-nofoto="${i}">Quitar foto</button>`:`<label class="filebtn" for="fo${i}">Añadir una foto (opcional)</label><input id="fo${i}" data-foto="${i}" type="file" accept="image/*" hidden>`}</div>`).join('')}
  ${arts.length<10?'<button id="addart">+ Añadir otro artículo</button>':''}
  <label for="nota">Algo más del cliente (opcional)</label><textarea id="nota" rows="2" maxlength="600">${esc(form.nota)}</textarea>
+ <label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="pdet" ${form.pesoDet?'checked':''}><span>El cliente quiere el peso de cada artículo en su factura de envío</span></label>
  <label for="nsu">Nota para el dueño (opcional)</label><textarea id="nsu" rows="2" maxlength="400">${esc(form.notaSuc)}</textarea>
  <button class="pri" id="send">Enviar al dueño</button><a class="btn" href="#cliente-${esc(id)}">Cancelar</a>`;
  app.querySelectorAll('[data-f]').forEach(e=>{e.oninput=e.onchange=()=>{arts[+e.dataset.i][e.dataset.f]=e.value;if(e.dataset.f==='tienda')$('#ot'+e.dataset.i).hidden=e.value!=='Otra'}});
@@ -946,7 +956,7 @@ function orderForm(id){
  app.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{const a=arts[+b.dataset.menu];a.menu=!a.menu;orderForm(id)});
  app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.pick.split(':');const a=arts[+i];a.specs.push({k,v:''});a.menu=false;orderForm(id);const l=document.querySelectorAll('.art')[+i].querySelectorAll('[data-sp]');l[l.length-1].focus()});
  app.querySelectorAll('[data-sq]').forEach(b=>b.onclick=()=>{const [i,v]=b.dataset.sq.split(':'),a=arts[+i];a.spq=v;if(v==='no'){a.specs=[];a.menu=false}else if(!a.specs.length)a.menu=true;orderForm(id)});
- $('#nota').oninput=e=>{form.nota=e.target.value};$('#nsu').oninput=e=>{form.notaSuc=e.target.value};
+ $('#nota').oninput=e=>{form.nota=e.target.value};$('#pdet').onchange=e=>{form.pesoDet=e.target.checked};$('#nsu').oninput=e=>{form.notaSuc=e.target.value};
  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{arts.splice(+b.dataset.rm,1);orderForm(id)});
  app.querySelectorAll('[data-nofoto]').forEach(b=>b.onclick=()=>{arts[+b.dataset.nofoto].foto='';orderForm(id)});
  app.querySelectorAll('[data-foto]').forEach(f=>f.onchange=async()=>{const file=f.files[0];if(!file)return;say('Preparando la foto…');const d=await shrink(file);if(!d)return say('No se pudo usar esa foto. Prueba con otra.');arts[+f.dataset.foto].foto=d;orderForm(id)});
@@ -959,7 +969,7 @@ function orderForm(id){
   if(qa){const k=arts.indexOf(qa);document.querySelectorAll('.art')[k].scrollIntoView({block:'center',behavior:'smooth'});return say(q0?`Responde si el artículo ${k+1} tiene especificaciones (Sí o No).`:`Escribe las especificaciones del artículo ${k+1} o marca "No".`)}
   $('#send').disabled=true;$('#send').textContent='Enviando…';
   try{
-   await api('/api/sucursal/solicitar',{cliente:id,articulos:list.map(a=>{let e=a.enlace.trim();if(e&&!/^https?:\/\//i.test(e))e='https://'+e;return {nombre:a.nombre.trim(),enlace:e,tienda:a.tienda,otra:a.tienda==='Otra'?a.otra.trim():'',cantidad:Math.max(1,parseInt(a.cantidad)||1),detalle:specText(a),foto:a.foto}}),nota:form.nota.trim(),notaSuc:form.notaSuc.trim()});
+   await api('/api/sucursal/solicitar',{cliente:id,articulos:list.map(a=>{let e=a.enlace.trim();if(e&&!/^https?:\/\//i.test(e))e='https://'+e;return {nombre:a.nombre.trim(),enlace:e,tienda:a.tienda,otra:a.tienda==='Otra'?a.otra.trim():'',cantidad:Math.max(1,parseInt(a.cantidad)||1),detalle:specText(a),foto:a.foto}}),pesoDet:!!form.pesoDet,nota:form.nota.trim(),notaSuc:form.notaSuc.trim()});
    form=null;say('Pedido enviado al dueño.');seg='hist';location.hash='#solicitudes';await refresh();
   }catch(err){if(err.status===401){logout();return}say(err.message);$('#send').disabled=false;$('#send').textContent='Enviar al dueño'}
  };
@@ -1224,7 +1234,7 @@ function styleView(){
 /* ---------- ruteo ---------- */
 function accesosView(){
  app.innerHTML=`<h2>Solicitudes de acceso</h2><p class="muted">Personas que pidieron entrar a la app desde tu provincia. Al aprobar se crea su cliente y se genera su PIN.</p>
- ${regs.length?regs.map(r=>`<div class="card"><b>${esc(r.nombre)}${r.apodo?' ('+esc(r.apodo)+')':''}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small><small>${esc(r.direccion)}</small>${r.correo?`<small>${esc(r.correo)}</small>`:''}${r.cumple?`<small>🎂 ${esc(bdText(r.cumple))}</small>`:''}<small>Se registró ${esc(ORIG_TXT[r.origen]||'en la app')}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
+ ${regs.length?regs.map(r=>`<div class="card"><b>${esc(r.nombre)}${r.apodo?' ('+esc(r.apodo)+')':''}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small>${r.sospecha?sospCard(r.sospecha):''}<small>${esc(r.direccion)}</small>${r.correo?`<small>${esc(r.correo)}</small>`:''}${r.cumple?`<small>🎂 ${esc(bdText(r.cumple))}</small>`:''}<small>Se registró ${esc(ORIG_TXT[r.origen]||'en la app')}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
  <div class="actions"><button class="pri" data-ra="${esc(r.id)}">Aprobar y dar acceso</button><button class="del" data-rr="${esc(r.id)}">Rechazar</button></div></div>`).join(''):'<p class="empty">No hay solicitudes por ahora.</p>'}
  <a class="btn" href="#inicio">Volver</a>`;
  app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/sucursal/registro/resolver',{id:b.dataset.ra,aprobar:true});await refresh();shown={id:d.id,pin:d.pin,propio:d.propio};location.hash='#cliente-'+d.id}catch(e){say(e.message);b.disabled=false;refresh()}});
