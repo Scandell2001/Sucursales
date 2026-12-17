@@ -82,7 +82,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 .fresh{border-color:var(--pk)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--pk),transparent 75%),var(--shadow)}.bdrow{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;gap:8px;margin:0 0 12px}.bdrow select,.bdrow input{margin:0;min-width:0}
 .tagc{display:inline-block;font-size:11px;font-weight:700;color:var(--pk-t);background:var(--pk-soft);border-radius:10px;padding:1px 8px;margin-bottom:4px}
-.sw{display:flex;gap:10px;flex-wrap:wrap}:is(main,#lock) .sw button[data-c]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){background:var(--sw)!important;border:3px solid #fff!important;box-shadow:0 0 0 1px rgba(23,21,26,.25)!important}:is(main,#lock) .sw button[data-c].on:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){box-shadow:0 0 0 3px var(--ink)!important}body.dk :is(main,#lock) .sw button[data-c]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){border-color:#17161b!important}.sw button{width:44px;height:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(23,21,26,.25)}.sw button.on{box-shadow:0 0 0 3px var(--ink)}
+.qa{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}.qa .btn{margin:0;padding:12px 6px;font-size:14px}.sw{display:flex;gap:10px;flex-wrap:wrap}:is(main,#lock) .sw button[data-c]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){background:var(--sw)!important;border:3px solid #fff!important;box-shadow:0 0 0 1px rgba(23,21,26,.25)!important}:is(main,#lock) .sw button[data-c].on:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){box-shadow:0 0 0 3px var(--ink)!important}body.dk :is(main,#lock) .sw button[data-c]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9):not(.q10){border-color:#17161b!important}.sw button{width:44px;height:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(23,21,26,.25)}.sw button.on{box-shadow:0 0 0 3px var(--ink)}
 .sw label.oc{position:relative;width:44px;height:44px;margin:0;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px rgba(23,21,26,.25);background:conic-gradient(#e33,#fd3,#3c6,#39f,#a4f,#e33)}.sw label.oc input{position:absolute;inset:-8px;width:70px;height:70px;opacity:0;cursor:pointer}
 .seg.w{display:flex;flex-wrap:wrap}.seg.w button{flex:1 1 0;min-width:80px;width:auto}
 body.fl{background:var(--bg1)}
@@ -342,6 +342,7 @@ function loginView(){
 
 /* ---------- solicitudes ---------- */
 /* ---------- inicio ---------- */
+let homeAcc={res:true,cer:false};
 function homeView(){
  const hr=new Date().getHours(),hi=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches';
  const cobrar=facts.filter(x=>x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado);
@@ -363,13 +364,13 @@ function homeView(){
   ${tile('#cuenta','Saldo con el dueño',sal===null?'…':usdT(sal),rp?rp+' remesa'+(rp>1?'s':'')+' por confirmar':'Ver mi cuenta',false)}
   ${tile('#avisos','Avisos nuevos',nu,nu?'Sin leer':'Estás al día',nu>0)}
  </div>
- ${resumenCard()}
- ${bdList(7).length?`<h3>Cumpleaños cerca</h3>${bdList(7).slice(0,4).map(({c,b})=>`<a class="card" href="#cumples" style="display:block;color:inherit;text-decoration:none"><span class="tagc">🎂 ${bdWhen(b.days)}</span><div class="row"><b>${esc(c.nombre)}</b><small>${esc(bdText(c.cumple))}</small></div></a>`).join('')}`:''}
+<div class="qa"><a class="btn pri" href="#nuevo-cliente">＋ Cliente</a><a class="btn" href="#clientes">Clientes (${clients.length})</a><a class="btn" href="#cuenta">Remesa</a></div>
  <h3>Para atender</h3>${items.join('')||'<div class="card">No tienes nada pendiente ahora mismo.</div>'}
- <h3>Accesos rápidos</h3>
- <a class="btn pri" href="#nuevo-cliente">Nuevo cliente</a><a class="btn" href="#clientes">Mis clientes (${clients.length})</a><a class="btn" href="#cuenta">Registrar una remesa</a>
+ <details class="acc" data-ha="res"${homeAcc.res?' open':''}><summary>📊 Resumen de mis envíos</summary>${resumenCard().replace('<h3>Resumen</h3>','')}</details>
+ ${bdList(7).length?`<details class="acc" data-ha="cer"${homeAcc.cer?' open':''}><summary>🎂 Cumpleaños cerca (${bdList(7).length})</summary>${bdList(7).slice(0,4).map(({c,b})=>`<a class="card" href="#cumples" style="display:block;color:inherit;text-decoration:none"><span class="tagc">🎂 ${bdWhen(b.days)}</span><div class="row"><b>${esc(c.nombre)}</b><small>${esc(bdText(c.cumple))}</small></div></a>`).join('')}</details>`:''}
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}`;
  app.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{resP=b.dataset.rp;write('suc-resp',resP);homeView()});
+ app.querySelectorAll('details[data-ha]').forEach(d=>d.ontoggle=()=>{homeAcc[d.dataset.ha]=d.open});
  if(!homeView.busy&&Date.now()-(homeView.t||0)>30000){homeView.busy=1;homeView.t=Date.now();Promise.allSettled([loadFacts(),loadCuenta(),loadResumen()]).then(()=>{homeView.busy=0;if(location.hash===''||location.hash==='#inicio')homeView()})}
 }
 function solsView(){
@@ -425,7 +426,7 @@ const ORIG_TXT={referido:'por el enlace de un cliente',enlace:'por el enlace de 
 function clientsView(){
  const q=search.trim().toLowerCase();
  const list=clients.filter(c=>!q||(c.nombre+' '+c.telefono).toLowerCase().includes(q));
- app.innerHTML=`<h2>Mis clientes</h2><a class="btn pri" href="#nuevo-cliente" style="margin:0 0 12px">Nuevo cliente</a><a class="btn" href="#cumples" style="margin:0 0 12px">🎂 Cumpleaños</a>
+ app.innerHTML=`<h2>Mis clientes</h2><div class="qa" style="grid-template-columns:1fr 1fr;margin:0 0 12px"><a class="btn pri" href="#nuevo-cliente">＋ Nuevo cliente</a><a class="btn" href="#cumples">🎂 Cumpleaños</a></div>
  <input id="q" type="search" placeholder="Buscar por nombre o teléfono" value="${esc(search)}">
  <div style="height:12px"></div>
  ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}${isNewC(c)?' <span class="chip c-aprobada">Nuevo</span>':''}${c.completo===false?' <span class="chip c-con-dueno">Datos incompletos</span>':''}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
