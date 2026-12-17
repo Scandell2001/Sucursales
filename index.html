@@ -137,7 +137,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const APP_VER='0.10.6 (beta)';
+const APP_VER='0.10.7 (beta)';
 async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}try{localStorage.setItem('keep-place',String(Date.now()))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
@@ -412,19 +412,27 @@ function bdView(){
  ${l.map(({c,b})=>`<div class="card"><div><b>${esc(c.nombre)}</b><small>${b.days===0?'¡Hoy!':esc(bdText(c.cumple))+' · '+bdWhen(b.days)}${b.age?' · cumple '+b.age:''}</small></div><a class="btn" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,'¡Feliz cumpleaños, '+String(c.nombre||'').split(' ')[0]+'! 🎂 De parte de todos en '+(me?me.nombre:'la tienda')+' te deseamos un día lleno de alegría.'))}">Felicitar por WhatsApp</a></div>`).join('')||'<div class="card">Nadie cumple años en los próximos 30 días. Puedes anotar el cumpleaños de cada cliente en Editar datos.</div>'}
  <a class="btn" href="#clientes">Volver a clientes</a>`;
 }
+const isNewC=c=>!!(c.alta&&(Date.now()-new Date(c.alta).getTime())<3*864e5);
+const ORIG_TXT={referido:'por el enlace de un cliente',enlace:'por el enlace de la tienda',app:'desde la app',sucursal:'por tu enlace'};
 function clientsView(){
  const q=search.trim().toLowerCase();
  const list=clients.filter(c=>!q||(c.nombre+' '+c.telefono).toLowerCase().includes(q));
  app.innerHTML=`<h2>Mis clientes</h2><a class="btn pri" href="#nuevo-cliente" style="margin:0 0 12px">Nuevo cliente</a><a class="btn" href="#cumples" style="margin:0 0 12px">🎂 Cumpleaños</a>
  <input id="q" type="search" placeholder="Buscar por nombre o teléfono" value="${esc(search)}">
  <div style="height:12px"></div>
- ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
+ ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}${isNewC(c)?' <span class="chip c-aprobada">Nuevo</span>':''}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
  $('#q').oninput=e=>{search=e.target.value;const p=e.target.selectionStart;clientsView();$('#q').focus();$('#q').setSelectionRange(p,p)};
 }
 const clientLink=()=>{const e=String(me&&me.marca&&me.marca.enlace||'').replace(/[?#].*$/,'');return e?(e.endsWith('/')?e:e+'/')+(me.id?'?s='+encodeURIComponent(me.id):''):''};
 function accessText(c,pin){
  const link=clientLink();
  return `Hola ${c.nombre.split(' ')[0]}, soy de ${me?me.nombre:'la tienda'}. Ya tienes tu acceso para hacer y seguir tus pedidos.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${c.telefono}\nPIN: ${pin}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`;
+}
+function okCard(c){
+ const link=clientLink(),t=`Hola ${String(c.nombre||'').split(' ')[0]}, ya aprobamos tu cuenta en ${me?me.nombre:'la tienda'}. Ya puedes entrar con tu teléfono y el PIN que elegiste.${link?'\nEntra aquí: '+link:''}`;
+ return `<div class="card"><b>Cuenta aprobada ✅</b><small>${esc(c.nombre)} ya puede entrar con el PIN que eligió. Avísale:</small>
+ <a class="btn pri" target="_blank" rel="noopener" href="${esc(waLink(c.telefono,t))}">Avisar por WhatsApp</a>
+ <a class="btn" href="sms:${esc(c.telefono)}?body=${encodeURIComponent(t)}">Avisar por SMS</a>${c.correo?`<a class="btn" href="mailto:${esc(c.correo)}?subject=${encodeURIComponent('Tu cuenta está lista')}&body=${encodeURIComponent(t)}">Avisar por correo</a>`:''}<a class="btn" href="tel:${esc(c.telefono)}">Llamarle</a></div>`;
 }
 function pinCard(c,pin){
  return `<div class="card"><small>PIN de ${esc(c.nombre)}. Solo se muestra ahora, anótalo o envíalo:</small><div class="pin">${esc(pin)}</div>
@@ -809,7 +817,8 @@ function clientView(id){
  const mine=sols.filter(s=>s.cliente===id).slice(0,8);
  const pin=shown&&shown.id===id?shown.pin:null;
  app.innerHTML=`<h2>${esc(c.nombre)}</h2>
- ${pin?pinCard(c,pin):''}
+ ${pin?pinCard(c,pin):shown&&shown.id===id&&shown.propio?okCard(c):''}
+ ${c.origen?`<p class="muted">${isNewC(c)?'<span class="chip c-aprobada">Nuevo</span> ':''}Se registró ${esc(ORIG_TXT[c.origen]||'en la app')}${c.alta?' el '+fdate(c.alta):''}.</p>`:''}
  <div class="card"><small>Teléfono</small><b>${esc(c.telefono)}</b>${c.cumple?`<small style="margin-top:6px">Cumpleaños</small><b>🎂 ${esc(bdText(c.cumple))}${(bdParse(c.cumple)||{}).y?' de '+bdParse(c.cumple).y:''}</b>`:''}<small style="margin-top:6px">Provincia</small><b>${esc(c.provincia||'—')}</b><small style="margin-top:6px">Dirección</small><b>${esc(c.direccion||'—')}</b>${c.correo?`<small style="margin-top:6px">Correo</small><b>${esc(c.correo)}</b>`:''}<small style="margin-top:6px">PIN</small><b>${c.pinPropio?'Lo cambió el propio cliente':'El que tú le diste'}</b></div>
  <div id="fx"></div>
  <a class="btn pri" href="#envio-${esc(id)}">Hacer factura de envío</a>
@@ -1033,6 +1042,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-16-registro',fecha:'2026-12-16T23:30:00Z',titulo:'Clientes nuevos entran solos',texto:'Ahora tus clientes nuevos se registran por su cuenta con su dirección completa y su propio PIN, y entran de una vez. Los verás en Mis clientes con la etiqueta «Nuevo» durante 3 días, y en su ficha verás cómo llegaron. Si el dueño prefiere aprobar cada registro, te aparece en Inicio como «Acceso por aprobar» y puedes avisar al cliente por WhatsApp, SMS, correo o llamada.'},
  {id:'app-2026-12-16-accesos',fecha:'2026-12-16T22:00:00Z',titulo:'Clientes nuevos con enlace de invitación',texto:'Tus clientes ya pueden invitar amigos con su enlace personal. Quien lo abre pide su acceso y te llega a Inicio como «Acceso por aprobar»: al aprobarlo se crea su cliente y su PIN, y se lo envías por WhatsApp.'},
  {id:'app-2026-12-15-sonido',fecha:'2026-12-16T01:00:00Z',titulo:'Sonido en los avisos',texto:'Cuando llega una factura nueva por publicar suena un tonito suave. Puedes apagarlo en Personalizar mi app, en Sonido.'},
  {id:'app-2026-12-15-espera-oculto',fecha:'2026-12-15T23:00:00Z',titulo:'Facturas por publicar y pedidos ocultos',texto:'Si una factura lleva 12 horas o más esperando tu publicación, la app te lo recuerda con ⏰ en Inicio y en Facturas. También verás 🙈 cuando un cliente archive o quite un pedido de su lista (tú lo sigues viendo).'},
@@ -1162,10 +1172,10 @@ function styleView(){
 /* ---------- ruteo ---------- */
 function accesosView(){
  app.innerHTML=`<h2>Solicitudes de acceso</h2><p class="muted">Personas que pidieron entrar a la app desde tu provincia. Al aprobar se crea su cliente y se genera su PIN.</p>
- ${regs.length?regs.map(r=>`<div class="card"><b>${esc(r.nombre)}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small><small>${esc(r.direccion)}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
+ ${regs.length?regs.map(r=>`<div class="card"><b>${esc(r.nombre)}${r.apodo?' ('+esc(r.apodo)+')':''}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small><small>${esc(r.direccion)}</small>${r.correo?`<small>${esc(r.correo)}</small>`:''}${r.cumple?`<small>🎂 ${esc(bdText(r.cumple))}</small>`:''}<small>Se registró ${esc(ORIG_TXT[r.origen]||'en la app')}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
  <div class="actions"><button class="pri" data-ra="${esc(r.id)}">Aprobar y dar acceso</button><button class="del" data-rr="${esc(r.id)}">Rechazar</button></div></div>`).join(''):'<p class="empty">No hay solicitudes por ahora.</p>'}
  <a class="btn" href="#inicio">Volver</a>`;
- app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/sucursal/registro/resolver',{id:b.dataset.ra,aprobar:true});await refresh();shown={id:d.id,pin:d.pin};location.hash='#cliente-'+d.id}catch(e){say(e.message);b.disabled=false;refresh()}});
+ app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/sucursal/registro/resolver',{id:b.dataset.ra,aprobar:true});await refresh();shown={id:d.id,pin:d.pin,propio:d.propio};location.hash='#cliente-'+d.id}catch(e){say(e.message);b.disabled=false;refresh()}});
  app.querySelectorAll('[data-rr]').forEach(b=>b.onclick=async()=>{if(!b.dataset.s){b.dataset.s=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.s;b.textContent='Rechazar'}},4000);return}try{await api('/api/sucursal/registro/resolver',{id:b.dataset.rr,aprobar:false});await refresh();say('Solicitud rechazada.')}catch(e){say(e.message)}});
 }
 function show(){
