@@ -121,6 +121,20 @@ body.dk :is(main,body.dk #lock,body.dk #undo,body.dk .sheet) :is(button,body.dk 
 .plus svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round}
 .sendmenu{margin:10px 0 0}.sendmenu summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;min-height:46px;padding:0 14px;border-radius:14px;font-weight:600;background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.38));border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 0 0 1px rgba(22,21,26,.09);color:inherit}.sendmenu summary::-webkit-details-marker{display:none}.sendmenu summary::after{content:"▾";font-size:13px}.sendmenu[open] summary::after{content:"▴"}.sendopts{display:grid;gap:8px;margin-top:8px}.sendopts button{width:100%;margin:0}
 details.sendmenu{background:none;border:0;border-radius:0;padding:0;box-shadow:none}details.sendmenu>summary{width:100%;padding:0 14px;min-height:46px;justify-content:center}
+
+#tour{position:fixed;inset:0;z-index:9000}
+#tour .tsp{position:absolute;border-radius:16px;box-shadow:0 0 0 9999px rgba(12,10,14,.78);border:2px solid #fff;transition:all .25s ease;pointer-events:none}
+#tour .tsp.none{box-shadow:none;border:0;background:rgba(12,10,14,.78);inset:0;width:auto;height:auto}
+#tour .tcard{position:absolute;left:16px;right:16px;max-width:420px;margin:0 auto;background:#fff;color:#17151a;border-radius:20px;padding:18px 18px 14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+#tour .tcard b{display:block;font-size:19px;margin-bottom:6px}
+#tour .tcard p{margin:0 0 12px;font-size:15.5px;line-height:1.45}
+#tour .tdots{display:flex;gap:6px;margin-bottom:12px}
+#tour .tdots i{width:8px;height:8px;border-radius:50%;background:#ddd}#tour .tdots i.on{background:var(--pk);width:22px;border-radius:5px}
+#tour .tbtn{display:flex;gap:8px;align-items:center}
+#tour .tbtn button{margin:0;min-height:44px;white-space:nowrap}
+#tour .tbtn .tskip{background:none;border:0;box-shadow:none;flex:none;white-space:nowrap;color:#6d6670;text-decoration:underline;padding:0 8px;min-width:0;width:auto}
+#tour .tbtn .tgo{margin-left:auto}
+@media (prefers-reduced-motion:reduce){#tour .tsp{transition:none}}
 </style>
 </head>
 <body>
@@ -336,7 +350,7 @@ function loginView(){
  <button class="pri" id="go" type="submit">Entrar</button></form></div>`;
  $('#fl').onsubmit=async e=>{
   e.preventDefault();$('#go').disabled=true;$('#go').textContent='Entrando…';
-  try{const d=await api('/api/sucursal/entrar',{telefono:$('#tel').value,pin:$('#pin').value});token=d.ficha;write('suc-ficha',token);write('suc-code',null);await setLock($('#pin').value.trim());stamp();location.hash='#inicio';await refresh()}
+  try{const d=await api('/api/sucursal/entrar',{telefono:$('#tel').value,pin:$('#pin').value});token=d.ficha;write('suc-ficha',token);write('suc-code',null);await setLock($('#pin').value.trim());stamp();try{if(!localStorage.getItem('suc-tour'))localStorage.setItem('suc-tour-pend','1')}catch(e){}location.hash='#inicio';await refresh();tourAuto()}
   catch(err){say(err.message);$('#go').disabled=false;$('#go').textContent='Entrar'}
  };
 }
@@ -1015,6 +1029,7 @@ function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
  <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc((me.provincias||[]).join(', ')||'ninguna todavía')}</small></div>
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
+ <button type="button" class="btn" id="tourAgain">🔦 Ver el tutorial</button>
  <a class="btn" href="#reporte">Enviar un comentario o reporte</a>
  ${clientLink()?`<div class="card"><b>Enlace para mis clientes</b><small>Mándalo a tus clientes. Al abrirlo e instalar la app, saldrá con tu nombre y tu logo.</small><input id="clk" readonly value="${esc(clientLink())}" style="margin:8px 0"><button id="clc">Copiar enlace</button></div>`:''}
  <details class="acc" data-ac="grp"${accOpen.includes('grp')?' open':''}><summary>👥 Grupo de WhatsApp de mis clientes${grp.pedidos>0?' ('+grp.pedidos+' piden el enlace)':''}</summary><div class="card"><small>${grp.enlace?'Tus clientes ven este enlace en su app (Cuenta) y pueden unirse con un toque.':'Aún no pusiste tu enlace. '+(grp.pedidos>0?grp.pedidos+(grp.pedidos===1?' cliente lo solicita.':' clientes lo solicitan.'):'Tus clientes podrán pedirlo desde su app.')}</small>
@@ -1105,6 +1120,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-17-tutorial',fecha:'2026-12-17T21:00:00Z',titulo:'Tutorial guiado',texto:'Cuando abras tu panel por primera vez en un teléfono, una guía te señala dónde están las solicitudes, tus clientes, las facturas, los avisos y tu cuenta. Puedes saltarla y repetirla desde Cuenta → «Ver el tutorial».'},
  {id:'app-2026-12-16-registro',fecha:'2026-12-16T23:30:00Z',titulo:'Clientes nuevos entran solos',texto:'Ahora tus clientes nuevos se registran por su cuenta con su dirección completa y su propio PIN, y entran de una vez. Los verás en Mis clientes con la etiqueta «Nuevo» durante 3 días, y en su ficha verás cómo llegaron. Si el dueño prefiere aprobar cada registro, te aparece en Inicio como «Acceso por aprobar» y puedes avisar al cliente por WhatsApp, SMS, correo o llamada.'},
  {id:'app-2026-12-16-accesos',fecha:'2026-12-16T22:00:00Z',titulo:'Clientes nuevos con enlace de invitación',texto:'Tus clientes ya pueden invitar amigos con su enlace personal. Quien lo abre pide su acceso y te llega a Inicio como «Acceso por aprobar»: al aprobarlo se crea su cliente y su PIN, y se lo envías por WhatsApp.'},
  {id:'app-2026-12-15-sonido',fecha:'2026-12-16T01:00:00Z',titulo:'Sonido en los avisos',texto:'Cuando llega una factura nueva por publicar suena un tonito suave. Puedes apagarlo en Personalizar mi app, en Sonido.'},
@@ -1289,7 +1305,71 @@ if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWo
 /* sesiones anteriores a esta versión no tienen PIN guardado en el teléfono */
 if(token&&canLock&&lockSecs()&&!read('suc-lock')){['suc-ficha','suc-yo'].forEach(k=>write(k,null));token=null;me=null}
 if(needLock())lockUp();
-show();if(token)refresh();
+/* ---------- tutorial guiado de la sucursal ---------- */
+const TOUR=[
+ {t:'¡Bienvenida a tu panel!',x:'Te mostramos en menos de un minuto cómo trabajar con tus clientes y sus pedidos. Puedes saltarlo y repetirlo desde Cuenta.'},
+ {sel:'#tabs [data-t="solicitudes"]',t:'Solicitudes',x:'Aquí llegan los pedidos que piden tus clientes. Los revisas, les pones una nota si hace falta y los reenvías al dueño.'},
+ {sel:'#tabs [data-t="clientes"]',t:'Tus clientes',x:'Tu lista de clientes: puedes crear uno nuevo, editar sus datos y direcciones, ver sus cumpleaños y bloquear a quien no debas atender.'},
+ {sel:'#tabs [data-t="facturas"]',t:'Facturas y cobros',x:'Las facturas de tus clientes y lo que han pagado. Aquí registras los cobros y envías los recibos.'},
+ {sel:'#tabs [data-t="avisos"]',t:'Avisos',x:'Lo nuevo de la app y los avisos de la tienda y de tus clientes llegan aquí.'},
+ {sel:'#tabs [data-t="cuenta"]',t:'Tu cuenta',x:'Tu enlace para clientes, tu cuenta con el dueño, la tasa de cambio, el aspecto de tu panel y comentarios para mejorar la app.'},
+ {t:'¡Listo!',x:'Ya conoces lo básico. Cuando quieras repetirlo: Cuenta → «Ver el tutorial».'}
+];
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#tourAgain');if(a){e.preventDefault();tourOpen()}});
+let tourI=-1;
+function tourOpen(){
+ if(document.getElementById('tour'))return;
+ if(location.hash&&location.hash!=='#inicio')location.hash='#inicio';
+ tourI=0;
+ const d=document.createElement('div');d.id='tour';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Tutorial');
+ d.innerHTML='<div class="tsp none"></div><div class="tcard"><div class="tdots"></div><b></b><p></p><div class="tbtn"><button type="button" class="tskip">Saltar</button><button type="button" class="tback">Atrás</button><button type="button" class="pri tgo">Siguiente</button></div></div>';
+ document.body.appendChild(d);
+ d.querySelector('.tskip').onclick=tourEnd;
+ d.querySelector('.tback').onclick=()=>tourGo(tourI-1);
+ d.querySelector('.tgo').onclick=()=>tourI>=TOUR.length-1?tourEnd():tourGo(tourI+1);
+ d.addEventListener('keydown',e=>{if(e.key==='Escape')tourEnd()});
+ addEventListener('resize',tourPlace);
+ setTimeout(()=>tourGo(0),60);
+}
+function tourEnd(){
+ const d=document.getElementById('tour');if(d)d.remove();
+ removeEventListener('resize',tourPlace);tourI=-1;
+ try{localStorage.setItem('suc-tour','1');localStorage.removeItem('suc-tour-pend')}catch(e){}
+}
+function tourGo(i){
+ if(i<0||i>=TOUR.length)return;
+ tourI=i;const d=document.getElementById('tour');if(!d)return;
+ const st=TOUR[i];
+ d.querySelector('.tdots').innerHTML=TOUR.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('');
+ d.querySelector('b').textContent=st.t;d.querySelector('p').textContent=st.x;
+ d.querySelector('.tback').hidden=i===0;d.querySelector('.tskip').hidden=i===TOUR.length-1;
+ d.querySelector('.tgo').textContent=i===TOUR.length-1?'Entendido':(i===0?'Empezar':'Siguiente');
+ setTimeout(tourPlace,30);
+ setTimeout(()=>{try{d.querySelector('.tgo').focus()}catch(e){}},60);
+}
+function tourPlace(){
+ const d=document.getElementById('tour');if(!d||tourI<0)return;
+ const st=TOUR[tourI],sp=d.querySelector('.tsp'),card=d.querySelector('.tcard');
+ const el=st.sel?document.querySelector(st.sel):null;
+ if(el&&el.offsetParent!==null){
+  const r=el.getBoundingClientRect(),pad=6;
+  sp.classList.remove('none');
+  sp.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px`;
+  const ch=card.offsetHeight,below=r.bottom+pad+14,room=innerHeight-below;
+  card.style.top=(room>=ch+12?below:Math.max(12,r.top-pad-14-ch))+'px';
+ }else{
+  sp.classList.add('none');sp.removeAttribute('style');
+  card.style.top=Math.max(12,(innerHeight-card.offsetHeight)/2)+'px';
+ }
+}
+/* solo sale tras entrar con el PIN por primera vez en este teléfono (no a quien ya usaba la app) */
+function tourAuto(){
+ try{
+  if(!token||locked||localStorage.getItem('suc-tour')||localStorage.getItem('suc-tour-pend')!=='1')return;
+  setTimeout(()=>{if(token&&!locked&&!localStorage.getItem('suc-tour')&&!document.getElementById('tour')&&(location.hash===''||location.hash==='#inicio'))tourOpen()},1400);
+ }catch(e){}
+}
+show();if(token)refresh();tourAuto();
 
 /* Primera letra en mayúscula en los textos de la pantalla */
 (()=>{
