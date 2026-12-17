@@ -364,7 +364,7 @@ function homeView(){
   ${tile('#cuenta','Saldo con el dueño',sal===null?'…':usdT(sal),rp?rp+' remesa'+(rp>1?'s':'')+' por confirmar':'Ver mi cuenta',false)}
   ${tile('#avisos','Avisos nuevos',nu,nu?'Sin leer':'Estás al día',nu>0)}
  </div>
-<div class="qa"><a class="btn pri" href="#nuevo-cliente">＋ Cliente</a><a class="btn" href="#clientes">Clientes (${clients.length})</a><a class="btn" href="#cuenta">Remesa</a></div>
+<div class="qa" style="grid-template-columns:1fr 1fr"><a class="btn pri" href="#nuevo-cliente">＋ Cliente</a><a class="btn" href="#clientes">Clientes (${clients.length})</a></div>
  <h3>Para atender</h3>${items.join('')||'<div class="card">No tienes nada pendiente ahora mismo.</div>'}
  <details class="acc" data-ha="res"${homeAcc.res?' open':''}><summary>📊 Resumen de mis envíos</summary>${resumenCard().replace('<h3>Resumen</h3>','')}</details>
  ${bdList(7).length?`<details class="acc" data-ha="cer"${homeAcc.cer?' open':''}><summary>🎂 Cumpleaños cerca (${bdList(7).length})</summary>${bdList(7).slice(0,4).map(({c,b})=>`<a class="card" href="#cumples" style="display:block;color:inherit;text-decoration:none"><span class="tagc">🎂 ${bdWhen(b.days)}</span><div class="row"><b>${esc(c.nombre)}</b><small>${esc(bdText(c.cumple))}</small></div></a>`).join('')}</details>`:''}
@@ -425,12 +425,21 @@ const isNewC=c=>!!(c.alta&&(Date.now()-new Date(c.alta).getTime())<3*864e5);
 const ORIG_TXT={referido:'por el enlace de un cliente',enlace:'por el enlace de la tienda',app:'desde la app',sucursal:'por tu enlace'};
 function clientsView(){
  const q=search.trim().toLowerCase();
- const list=clients.filter(c=>!q||(c.nombre+' '+c.telefono).toLowerCase().includes(q));
+ const debt={};facts.forEach(x=>{const v=owe(x);if(v>0)debt[x.cliente]=(debt[x.cliente]||0)+v});
+ const FIL=[['todos','Todos'],['nuevos','Nuevos'],['deuda','Con deuda'],['inc','Datos incompletos']];
+ const list=clients.filter(c=>(!q||(c.nombre+' '+c.telefono).toLowerCase().includes(q))&&(cfil==='todos'||(cfil==='nuevos'?isNewC(c):cfil==='deuda'?debt[c.id]>0:c.completo===false)));
+ list.sort(csort==='rec'?(a,b)=>String(b.alta||'').localeCompare(String(a.alta||'')):csort==='deu'?(a,b)=>(debt[b.id]||0)-(debt[a.id]||0)||String(a.nombre).localeCompare(String(b.nombre),'es'):(a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es'));
  app.innerHTML=`<h2>Mis clientes</h2><div class="qa" style="grid-template-columns:1fr 1fr;margin:0 0 12px"><a class="btn pri" href="#nuevo-cliente">＋ Nuevo cliente</a><a class="btn" href="#cumples">🎂 Cumpleaños</a><a class="btn" href="#bloqueos" style="grid-column:1/-1">🚫 Lista de bloqueos</a></div>
  <input id="q" type="search" placeholder="Buscar por nombre o teléfono" value="${esc(search)}">
- <div style="height:12px"></div>
- ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}${isNewC(c)?' <span class="chip c-aprobada">Nuevo</span>':''}${c.completo===false?' <span class="chip c-con-dueno">Datos incompletos</span>':''}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
+ <div class="seg" id="cf" style="margin-top:10px">${FIL.map(([v,t])=>`<button data-v="${v}" class="${cfil===v?'on':''}">${t}</button>`).join('')}</div>
+ <label for="cs" style="margin-top:10px">Ordenar por</label><select id="cs">${[['nom','Nombre A–Z'],['rec','Más recientes'],['deu','Mayor deuda']].map(([v,t])=>`<option value="${v}" ${csort===v?'selected':''}>${t}</option>`).join('')}</select>
+ <p class="muted" style="margin:10px 0 0">${list.length} cliente${list.length===1?'':'s'}</p>
+ <div style="height:6px"></div>
+ ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}${isNewC(c)?' <span class="chip c-aprobada">Nuevo</span>':''}${c.completo===false?' <span class="chip c-con-dueno">Datos incompletos</span>':''}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}${debt[c.id]?' · debe '+debt[c.id].toFixed(2)+' USD':''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
  $('#q').oninput=e=>{search=e.target.value;const p=e.target.selectionStart;clientsView();$('#q').focus();$('#q').setSelectionRange(p,p)};
+ $('#cs').onchange=e=>{csort=e.target.value;clientsView()};
+ app.querySelectorAll('#cf button').forEach(b=>b.onclick=()=>{cfil=b.dataset.v;clientsView()});
+ if(Date.now()-(clientsView.t||0)>60000){clientsView.t=Date.now();loadFacts().then(()=>{if(location.hash==='#clientes'&&!document.activeElement.matches('input,select'))clientsView()}).catch(()=>{})}
 }
 const clientLink=()=>{const e=String(me&&me.marca&&me.marca.enlace||'').replace(/[?#].*$/,'');return e?(e.endsWith('/')?e:e+'/')+(me.id?'?s='+encodeURIComponent(me.id):''):''};
 function accessText(c,pin){
@@ -674,7 +683,8 @@ async function envioForm(id){
  };
 }
 /* ---------- facturas de la sucursal: lista y factura dibujada con su marca ---------- */
-let facts=read('suc-facturas')||[],fq='',ftipo='todas';
+let facts=read('suc-facturas')||[],fq='',ftipo='todas',fsort='rec',csort='nom',cfil='todos';
+const owe=x=>x&&x.f&&!x.cancelado?(parseFloat(String(x.f.resta||'0').replace(',','.'))||0):0;
 /* desde cuándo espera cada factura por publicar (se anota la primera vez que la app la ve) */
 function esperaDe(x){const m=read('suc-espera')||{},k=x.cliente+'|'+x.f.numero;return m[k]?Date.parse(m[k]):0}
 function esperaTxt(x){const t=esperaDe(x);if(!t)return '';const h=Math.floor((Date.now()-t)/36e5);return h>=1?`Lleva ${h>=48?Math.floor(h/24)+' días':h+' h'} esperando`:'Llegó hace poco'}
@@ -689,12 +699,16 @@ function invoicesView(){
  const draw=()=>{
   const q=fq.trim().toLowerCase();
   const l=facts.map((x,i)=>({x,i})).filter(({x})=>(ftipo==='todas'||(ftipo==='pagar'?x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado:x.tipo===ftipo))&&(!q||(x.nombre+' '+x.f.numero).toLowerCase().includes(q)));
+  const dt=o=>String(o.x.f.fecha||'');
+  l.sort(fsort==='ant'?(a,b)=>dt(a).localeCompare(dt(b)):fsort==='deu'?(a,b)=>owe(b.x)-owe(a.x)||dt(b).localeCompare(dt(a)):fsort==='nom'?(a,b)=>String(a.x.nombre||'').localeCompare(String(b.x.nombre||''),'es')||dt(b).localeCompare(dt(a)):(a,b)=>dt(b).localeCompare(dt(a)));
   $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':x.espera?'⏳ Por publicar':esc(x.f.estado||'')}</small>${revTag(x)?`<small>${esc(revTag(x))}</small>`:''}${x.oculta?`<small>🙈 ${x.oculta==='quitado'?'Lo quitó de su lista':'Lo archivó'}</small>`:''}${tardaX(x)?`<small>⏰ ${esc(esperaTxt(x))}</small>`:''}</div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
  };
  app.innerHTML=`<h2>Facturas</h2><p class="muted">Todas las facturas de tus clientes. Ábrelas para enviarlas por WhatsApp o guardarlas.</p>
  <input id="fq" type="search" placeholder="Buscar cliente o número" value="${esc(fq)}">
- <div class="seg" id="ft" style="margin-top:10px">${[['todas','Todas'],['pedido','Pedidos'],['envio','Envíos'],['pagar','Por cobrar']].map(([v,t])=>`<button data-v="${v}" class="${ftipo===v?'on':''}">${t}</button>`).join('')}</div><div id="fl"></div>`;
+ <div class="seg" id="ft" style="margin-top:10px">${[['todas','Todas'],['pedido','Pedidos'],['envio','Envíos'],['pagar','Por cobrar']].map(([v,t])=>`<button data-v="${v}" class="${ftipo===v?'on':''}">${t}</button>`).join('')}</div>
+ <label for="fs" style="margin-top:10px">Ordenar por</label><select id="fs">${[['rec','Más recientes'],['ant','Más antiguas'],['deu','Mayor deuda'],['nom','Cliente A–Z']].map(([v,t])=>`<option value="${v}" ${fsort===v?'selected':''}>${t}</option>`).join('')}</select><div id="fl"></div>`;
  draw();
+ $('#fs').onchange=e=>{fsort=e.target.value;draw()};
  $('#fq').oninput=e=>{fq=e.target.value;draw()};
  app.querySelectorAll('#ft button').forEach(b=>b.onclick=()=>{ftipo=b.dataset.v;invoicesView()});
  loadFacts().then(()=>{if(location.hash==='#facturas'&&$('#fl'))draw()}).catch(()=>{});
