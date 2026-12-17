@@ -138,7 +138,7 @@ const base=typeof SERVIDOR==='string'?SERVIDOR.replace(/\/$/,''):'';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const APP_VER='0.10.5 (beta)';
-async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
+async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}try{localStorage.setItem('keep-place',String(Date.now()))}catch(e){}location.reload()}
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
 const STORES=['Amazon','Shein','Temu','Otra'];
@@ -235,6 +235,7 @@ const stamp=()=>{if(token&&!locked)write('suc-activo',Date.now())};
 function needLock(){
  if(!token||!canLock)return false;
  const s=lockSecs();if(!s)return false;
+ try{const k=+localStorage.getItem('keep-place');if(k){if(Date.now()>=k&&Date.now()-k<90000){write('suc-activo',Date.now());return false}}}catch(e){}
  const a=read('suc-activo');
  return !a||Date.now()<a||Date.now()-a>s*1000;
 }
