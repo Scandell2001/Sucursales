@@ -157,6 +157,7 @@ async function panelBrand(){
  }catch(e){}
 }
 let token=read('suc-ficha'),me=read('suc-yo'),shop=read('suc-tienda')||{},sols=read('suc-sols')||[],clients=read('suc-clientes')||[],avisos=read('suc-avisos')||[],grp=read('suc-grupo')||{enlace:'',pedidos:0};
+const flagOf=c=>!c?'':c==='XX'?'🌐':String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)));
 let tab='solicitudes',seg='bandeja',busy=false,offline=false,shown=null,form=null,search='';
 const fdate=s=>{if(!s)return'';s=String(s);if(s.length>10&&/T\d\d:\d\d/.test(s)&&/(Z|[+-]\d\d:?\d\d)$/.test(s)){const d=new Date(s);if(!isNaN(d))return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()}return s.slice(0,10).split('-').reverse().join('/')};
 let timer;
@@ -394,7 +395,7 @@ function solView(id){
   ${a.foto&&a.foto.startsWith('data:image/jpeg;base64,')?`<img class="thumb" src="${a.foto}" alt="Foto del artículo ${i+1}">`:a.foto?'<small>Con foto</small>':''}</div>`}).join('');
  app.innerHTML=`<h2>${esc(cname(s))}</h2>
  <div class="card"><div class="row"><div><small>${esc(s.clienteTel)} · ${esc(s.provincia)}</small><small>${fdate(s.fecha)}</small></div><span class="chip ${c}">${t}</span></div>
- ${(s.metodos||[]).length?`<p class="muted" style="margin:10px 0 0">Pagará con: ${s.metodos.map(esc).join(', ')}</p>`:''}${s.nota?`<p class="note" style="margin:10px 0 0">${esc(s.nota)}</p>`:''}${s.motivo?`<p class="note" style="margin:10px 0 0">Motivo: ${esc(s.motivo)}</p>`:''}${s.notaSuc?`<small style="margin-top:8px">Tu nota: ${esc(s.notaSuc)}</small>`:''}</div>
+ ${s.entrega?`<p class="note" style="margin:10px 0 0"><b>📍 Entregar en: ${esc(s.entrega.etiqueta||'')}</b><br>${esc(s.entrega.receptor?s.entrega.receptor+' · ':'')}${esc(s.entrega.telefono?s.entrega.telefono+' · ':'')}${esc(s.entrega.direccion||'')}${s.entrega.nota?'<br>'+esc(s.entrega.nota):''}</p>`:''}${(s.metodos||[]).length?`<p class="muted" style="margin:10px 0 0">Pagará con: ${s.metodos.map(esc).join(', ')}</p>`:''}${s.nota?`<p class="note" style="margin:10px 0 0">${esc(s.nota)}</p>`:''}${s.motivo?`<p class="note" style="margin:10px 0 0">Motivo: ${esc(s.motivo)}</p>`:''}${s.notaSuc?`<small style="margin-top:8px">Tu nota: ${esc(s.notaSuc)}</small>`:''}</div>
  ${arts}
  ${s.etapa==='bandeja'?`<label for="ns">Nota para el dueño (opcional)</label><textarea id="ns" rows="2" maxlength="400" placeholder="Ej.: cliente de confianza, paga por Zelle"></textarea>
  <button class="pri" id="fw">Reenviar al dueño</button>
@@ -436,7 +437,7 @@ function clientsView(){
  <label for="cs" style="margin-top:10px">Ordenar por</label><select id="cs">${[['nom','Nombre A–Z'],['rec','Más recientes'],['deu','Mayor deuda']].map(([v,t])=>`<option value="${v}" ${csort===v?'selected':''}>${t}</option>`).join('')}</select>
  <p class="muted" style="margin:10px 0 0">${list.length} cliente${list.length===1?'':'s'}</p>
  <div style="height:6px"></div>
- ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${esc(c.nombre)}${isNewC(c)?' <span class="chip c-aprobada">Nuevo</span>':''}${c.completo===false?' <span class="chip c-con-dueno">Datos incompletos</span>':''}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}${debt[c.id]?' · debe '+debt[c.id].toFixed(2)+' USD':''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
+ ${list.map(c=>`<a class="card" href="#cliente-${esc(c.id)}" style="display:block;color:inherit;text-decoration:none"><b>${c.pais&&c.pais!=='CU'?flagOf(c.pais)+' ':''}${esc(c.nombre)}${isNewC(c)?' <span class="chip c-aprobada">Nuevo</span>':''}${c.completo===false?' <span class="chip c-con-dueno">Datos incompletos</span>':''}</b><small>${esc(c.telefono)}${c.provincia?' · '+esc(c.provincia):''}${debt[c.id]?' · debe '+debt[c.id].toFixed(2)+' USD':''}</small></a>`).join('')||'<div class="card">Aún no tienes clientes. Crea el primero con el botón de arriba.</div>'}`;
  $('#q').oninput=e=>{search=e.target.value;const p=e.target.selectionStart;clientsView();$('#q').focus();$('#q').setSelectionRange(p,p)};
  $('#cs').onchange=e=>{csort=e.target.value;clientsView()};
  app.querySelectorAll('#cf button').forEach(b=>b.onclick=()=>{cfil=b.dataset.v;clientsView()});
