@@ -135,6 +135,7 @@ details.sendmenu{background:none;border:0;border-radius:0;padding:0;box-shadow:n
 #tour .tbtn .tskip{background:none;border:0;box-shadow:none;flex:none;white-space:nowrap;color:#6d6670;text-decoration:underline;padding:0 8px;min-width:0;width:auto}
 #tour .tbtn .tgo{margin-left:auto}
 @media (prefers-reduced-motion:reduce){#tour .tsp{transition:none}}
+.phrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;margin-top:6px}.phrow select,.phrow input{margin:0;min-width:0}
 @keyframes hlpz{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(214,51,108,0)}40%{transform:scale(1.07);box-shadow:0 0 0 6px rgba(214,51,108,.4)}}
 .hlp{animation:hlpz .7s ease-in-out 1;position:relative;z-index:2}
 @media (prefers-reduced-motion:reduce){.hlp{animation:none;outline:3px solid var(--pk);outline-offset:2px}}
@@ -311,7 +312,7 @@ async function refresh(loud){
   const [y,s,c,av,rg]=await Promise.all([api('/api/sucursal/yo'),api('/api/sucursal/solicitudes'),api('/api/sucursal/clientes'),api('/api/sucursal/avisos').catch(()=>({avisos:avisos})),api('/api/sucursal/registros').catch(()=>({registros:regs}))]);
   regs=rg.registros||[];
   me=y.sucursal;grp=y.grupo||grp;write('suc-grupo',grp);shop=y.tienda||{};sols=s.solicitudes||[];clients=c.clientes||[];avisos=av.avisos||[];offline=false;write('suc-avisos',avisos);syncPrefs(y.prefs);
-  write('suc-yo',me);panelBrand();write('suc-tienda',shop);write('suc-sols',sols);write('suc-clientes',clients);
+  bgMark();write('suc-yo',me);panelBrand();write('suc-tienda',shop);write('suc-sols',sols);write('suc-clientes',clients);
   if(loud)say('Todo al día.');
  }catch(e){
   if(e.status===401){logout();say(e.message);busy=false;return}
@@ -348,12 +349,12 @@ function loginView(){
  const big=m&&/^data:image\//.test(m.logo||'')?`<div class="big img"><img alt="" src="${esc(m.logo)}"></div>`:`<div class="big">${esc(((m&&m.nombre)||'S').trim().charAt(0).toUpperCase())}</div>`;
  if(code&&!m&&base&&!loginView.busy){loginView.busy=1;loginBrand(code).then(ch=>{loginView.busy=0;if(ch&&!token&&$('#fl')&&!$('#tel').value)loginView()})}
  app.innerHTML=`<div class="login">${big}<h1>${esc(m?m.nombre:'Panel de sucursales')}</h1><p>Entra con tu teléfono y tu PIN.</p>
- <form id="fl"><label for="tel">Tu teléfono</label><input id="tel" inputmode="tel" autocomplete="tel" placeholder="5xxxxxxx">
+ <form id="fl">${telBox('tel','Tu teléfono','','5xxxxxxx')}
  <label for="pin">PIN de 6 números</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
  <button class="pri" id="go" type="submit">Entrar</button></form></div>`;
  $('#fl').onsubmit=async e=>{
   e.preventDefault();$('#go').disabled=true;$('#go').textContent='Entrando…';
-  try{const d=await api('/api/sucursal/entrar',{telefono:$('#tel').value,pin:$('#pin').value});token=d.ficha;write('suc-ficha',token);write('suc-code',null);await setLock($('#pin').value.trim());stamp();try{if(!localStorage.getItem('suc-tour'))localStorage.setItem('suc-tour-pend','1')}catch(e){}location.hash='#inicio';await refresh();tourAuto()}
+  try{const d=await api('/api/sucursal/entrar',{telefono:telVal('tel'),pin:$('#pin').value});token=d.ficha;write('suc-ficha',token);write('suc-code',null);await setLock($('#pin').value.trim());stamp();try{if(!localStorage.getItem('suc-tour'))localStorage.setItem('suc-tour-pend','1')}catch(e){}location.hash='#inicio';await refresh();tourAuto()}
   catch(err){say(err.message);$('#go').disabled=false;$('#go').textContent='Entrar'}
  };
 }
@@ -362,6 +363,35 @@ function loginView(){
 /* ---------- inicio ---------- */
 let homeAcc={res:true,cer:false};
 const puntoOk=()=>!!(me&&me.punto&&me.punto.completo);
+const PAISES=[['CU','Cuba','53'],['US','Estados Unidos','1'],['ES','España','34'],['MX','México','52'],['CA','Canadá','1'],['GY','Guyana','592'],['PA','Panamá','507'],['DO','República Dominicana','1'],['PR','Puerto Rico','1'],['VE','Venezuela','58'],['CO','Colombia','57'],['EC','Ecuador','593'],['PE','Perú','51'],['AR','Argentina','54'],['CL','Chile','56'],['BR','Brasil','55'],['UY','Uruguay','598'],['CR','Costa Rica','506'],['GT','Guatemala','502'],['HN','Honduras','504'],['SV','El Salvador','503'],['NI','Nicaragua','505'],['BZ','Belice','501'],['JM','Jamaica','1'],['BS','Bahamas','1'],['HT','Haití','509'],['TT','Trinidad y Tobago','1'],['FR','Francia','33'],['IT','Italia','39'],['DE','Alemania','49'],['GB','Reino Unido','44'],['PT','Portugal','351'],['NL','Países Bajos','31'],['BE','Bélgica','32'],['CH','Suiza','41'],['SE','Suecia','46'],['RU','Rusia','7'],['UA','Ucrania','380'],['CN','China','86'],['IN','India','91'],['JP','Japón','81'],['KR','Corea del Sur','82'],['AE','Emiratos Árabes','971'],['TR','Turquía','90'],['AU','Australia','61'],['ZA','Sudáfrica','27'],['XX','Otro país','']];
+const flag=c=>c==='XX'?'🌐':String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)));
+/* teléfono con país: por defecto Cuba (+53); el número se escribe sin prefijo */
+function telSplit(full){
+ const d=String(full||'').replace(/\D/g,'');
+ if(!d)return {pais:'CU',n:''};
+ if(d.length<=8)return {pais:'CU',n:d};
+ if(d.length===10&&d.startsWith('53'))return {pais:'CU',n:d.slice(2)};
+ const p=[...PAISES].filter(x=>x[0]!=='CU'&&x[2]).sort((a,b)=>b[2].length-a[2].length).find(x=>d.startsWith(x[2]));
+ return p?{pais:p[0],n:d.slice(p[2].length)}:{pais:'CU',n:d};
+}
+function telBox(id,label,full,ph){
+ const m=telSplit(full);
+ return `<label for="${id}">${label}</label><div class="phrow"><select id="${id}_p" aria-label="País">${PAISES.map(x=>`<option value="${x[0]}"${x[0]===m.pais?' selected':''}>${flag(x[0])} ${esc(x[1])}${x[2]?' (+'+x[2]+')':''}</option>`).join('')}</select><input id="${id}" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="${esc(ph||'Ej.: 5X XXX XXXX')}" value="${esc(m.n)}"></div>`;
+}
+function telVal(id){
+ const e=document.getElementById(id);if(!e)return '';
+ const n=String(e.value||'').replace(/\D/g,''),s=document.getElementById(id+'_p'),p=s&&PAISES.find(x=>x[0]===s.value);
+ if(!n)return '';
+ return !p||p[0]==='CU'||p[2]==='53'?n:p[2]+n;
+}
+
+function apkCard(){
+ if(window.Nativo)return '';
+ const ua=navigator.userAgent||'';
+ if(!/iPhone|iPad|iPod/i.test(ua))return `<div class="card"><b>📱 App de Android</b><small>Instálala para abrirla más rápido y recibir avisos con sonido aunque esté cerrada.</small><div class="actions"><a class="btn pri" href="Scandell-Sucursal.apk" download>Descargar la app</a></div><small>Al abrir el archivo, Android puede pedirte permitir «instalar apps de esta fuente»: acepta y toca Instalar.</small></div>`;
+ if(/iPhone|iPad|iPod/i.test(ua))return `<div class="card"><b>📱 Instalar en iPhone</b><small>En Safari toca Compartir (el cuadro con la flecha) y elige «Añadir a pantalla de inicio». Así la usas como una app.</small></div>`;
+ return '';
+}
 function homeView(){
  const hr=new Date().getHours(),hi=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches';
  const cobrar=facts.filter(x=>x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado);
@@ -484,7 +514,7 @@ function clientForm(c){
  const p0=c?c.provincia:((me&&me.provincias)||[])[0]||'';
  app.innerHTML=`<h2>${c?'Editar cliente':'Nuevo cliente'}</h2><form id="fc">
  <label for="nm">Nombre</label><input id="nm" maxlength="80" value="${esc(c?c.nombre:'')}" autocomplete="off">
- <label for="tl">Teléfono</label><input id="tl" maxlength="20" inputmode="tel" value="${esc(c?c.telefono:'')}" autocomplete="off">
+ ${telBox('tl','Teléfono',c?c.telefono:'')}
  <div id="blkw"></div>
  <label for="dr">Dirección</label><input id="dr" maxlength="200" value="${esc(c?c.direccion:'')}" autocomplete="off" placeholder="Calle, número, municipio">
  <label for="cr">Correo (opcional)</label><input id="cr" type="email" maxlength="80" inputmode="email" value="${esc(c?c.correo:'')}" autocomplete="off">
@@ -492,9 +522,9 @@ function clientForm(c){
  <label>Cumpleaños (opcional)</label>${bdPicker(c&&c.cumple)}
  <button class="pri" id="ok" type="submit">${c?'Guardar':'Crear cliente y generar PIN'}</button></form><a class="btn" href="${c?'#cliente-'+esc(c.id):'#clientes'}">Cancelar</a>`;
  const chk=async()=>{
-  const w=$('#blkw'),t=$('#tl').value.replace(/\D/g,'');if(!w)return;w.innerHTML='';
-  if(t.length<8||(c&&c.telefono===$('#tl').value&&c.nombre===$('#nm').value))return;
-  try{const d=await api('/api/sucursal/bloqueo/consultar',{telefono:$('#tl').value,nombre:$('#nm').value,cumple:bdRead()||''});
+  const w=$('#blkw'),t=telVal('tl');if(!w)return;w.innerHTML='';
+  if(t.length<8||(c&&c.telefono===telVal('tl')&&c.nombre===$('#nm').value))return;
+  try{const d=await api('/api/sucursal/bloqueo/consultar',{telefono:telVal('tl'),nombre:$('#nm').value,cumple:bdRead()||''});
    if(!d.bloqueado&&d.sospecha)w.innerHTML=sospCard(d.sospecha);
    else if(!d.bloqueado&&d.parecido)w.innerHTML='<div class="card" style="border:1.5px solid #c9a24a"><b>⚠️ Este nombre coincide con una persona bloqueada</b><small>Puede ser otra persona. Si crees que es la misma, avisa a la tienda antes de atenderla.</small></div>';
    if(d.bloqueado)w.innerHTML='<div class="card" style="border:1.5px solid #c9a24a"><b>🚫 Este teléfono no se puede registrar</b><small>Motivo: '+esc(d.motivo)+'. La tienda no atiende a esta persona por ahora. Si crees que es un error, avisa a la tienda.</small></div>'}catch(er){}
@@ -504,11 +534,11 @@ function clientForm(c){
   e.preventDefault();$('#ok').disabled=true;
   try{
    const cum=bdRead();
-   const d=await api('/api/sucursal/cliente',{id:c?c.id:'',nombre:$('#nm').value,telefono:$('#tl').value,direccion:$('#dr').value,correo:$('#cr').value,provincia:$('#pv').value});
+   const d=await api('/api/sucursal/cliente',{id:c?c.id:'',nombre:$('#nm').value,telefono:telVal('tl'),direccion:$('#dr').value,correo:$('#cr').value,provincia:$('#pv').value});
    if(cum!==((c&&c.cumple)||''))try{await api('/api/sucursal/cliente-cumple',{id:d.id||(c&&c.id),cumple:cum})}catch(er){say(er.message)}
    await refresh();
    if(c){say('Guardado.');location.hash='#cliente-'+c.id}
-   else{const n=clients.find(x=>x.id===d.id)||{nombre:$('#nm').value,telefono:$('#tl').value};shown={id:d.id,pin:d.pin};location.hash='#cliente-'+d.id}
+   else{const n=clients.find(x=>x.id===d.id)||{nombre:$('#nm').value,telefono:telVal('tl')};shown={id:d.id,pin:d.pin};location.hash='#cliente-'+d.id}
   }catch(err){say(err.message);$('#ok').disabled=false}
  };
 }
@@ -1062,12 +1092,14 @@ function accountView(){
  ${shop.telefono?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(shop.telefono,'Hola, te escribo desde '+me.nombre+'.'))}">Escribir al dueño por WhatsApp</a>`:''}
  <button type="button" class="btn" id="tourAgain">🔦 Ver el tutorial</button>
  <a class="btn" href="#reporte">Enviar un comentario o reporte</a>
+ ${apkCard()}
  ${clientLink()?`<div class="card"><b>Enlace para mis clientes</b><small>Mándalo a tus clientes. Al abrirlo e instalar la app, saldrá con tu nombre y tu logo.</small><input id="clk" readonly value="${esc(clientLink())}" style="margin:8px 0"><button id="clc">Copiar enlace</button></div>`:''}
+ ${window.Nativo&&Nativo.estado?`<details class="acc" data-ac="avs"${accOpen.includes('avs')?' open':''}><summary>🔔 Avisos en el teléfono</summary><div class="card" id="avbox"></div></details>`:''}
  <details class="acc" data-ac="pto"${accOpen.includes('pto')||!puntoOk()?' open':''}><summary>📍 Mi punto de atención${puntoOk()?'':' ⚠️ falta completar'}</summary><div class="card"><small>Aquí dices dónde atiendes y cómo contactarte. Así, cuando un cliente nuevo se registre por su municipio, la app podrá sugerirle tu sucursal si le queda cerca. Los clientes verán tu municipio, dirección, teléfono y horario.</small>
  <label for="pp">Provincia</label><select id="pp">${((me.provincias||[]).length?me.provincias:[(me.punto&&me.punto.provincia)||'']).map(v=>`<option${v===((me.punto&&me.punto.provincia)||'')?' selected':''}>${esc(v)}</option>`).join('')}</select>
  <label for="pm">Municipio</label><input id="pm" maxlength="60" value="${esc((me.punto&&me.punto.municipio)||'')}" placeholder="Ej.: Holguín">
  <label for="pd">Dirección</label><input id="pd" maxlength="160" value="${esc((me.punto&&me.punto.direccion)||'')}" placeholder="Calle, número, entre calles, reparto">
- <label for="pt">Teléfono de contacto</label><input id="pt" inputmode="tel" maxlength="20" value="${esc((me.punto&&me.punto.telefono)||'')}" placeholder="Ej.: 5xxxxxxx">
+ ${telBox('pt','Teléfono de contacto',(me.punto&&me.punto.telefono)||'','Ej.: 5xxxxxxx')}
  <label for="ph">Horario (opcional)</label><input id="ph" maxlength="80" value="${esc((me.punto&&me.punto.horario)||'')}" placeholder="Ej.: Lunes a sábado, 9 a 6">
  <label for="pmo">Si cambiaste de lugar o de teléfono, cuéntales por qué a tus clientes (opcional)</label><input id="pmo" maxlength="240" placeholder="Ej.: Me mudé a otro reparto"><small>Si lo escribes y cambió tu municipio, dirección o teléfono, tus clientes reciben un aviso con el motivo.</small>
  <button class="pri" id="pgs">Guardar mi punto de atención</button></div></details>
@@ -1151,7 +1183,8 @@ function accountView(){
   $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value,destino:(cuentaDe($('#rm1').value)||{}).info||''});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
  };
  if($('#clc'))$('#clc').onclick=async()=>{try{await navigator.clipboard.writeText(clientLink());say('Enlace copiado.')}catch(e){$('#clk').select();say('Mantén el dedo sobre el enlace para copiarlo.')}};
- $('#pgs').onclick=async()=>{try{const d=await api('/api/sucursal/punto',{provincia:$('#pp').value,municipio:$('#pm').value.trim(),direccion:$('#pd').value.trim(),telefono:$('#pt').value.trim(),horario:$('#ph').value.trim(),motivo:$('#pmo').value.trim()});me.punto=d.punto;me.mudanza=d.mudanza;say('Listo, guardé tu punto de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
+ avisosBoxS();
+ $('#pgs').onclick=async()=>{try{const d=await api('/api/sucursal/punto',{provincia:$('#pp').value,municipio:$('#pm').value.trim(),direccion:$('#pd').value.trim(),telefono:telVal('pt'),horario:$('#ph').value.trim(),motivo:$('#pmo').value.trim()});me.punto=d.punto;me.mudanza=d.mudanza;say('Listo, guardé tu punto de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
  $('#gg').onclick=async()=>{try{const d=await api('/api/sucursal/grupo',{enlace:$('#gl').value.trim()});grp={enlace:d.enlace,pedidos:d.enlace?0:grp.pedidos};write('suc-grupo',grp);say(d.enlace?'Enlace guardado. Tus clientes ya lo ven.':'Enlace quitado.');accountView()}catch(err){say(err.message)}};
  $('#mgs').onclick=()=>{cuentasS={};CTA_M.forEach((m,n)=>{const a=$('#ca'+n).value.trim(),h=$('#ch'+n)?$('#ch'+n).value.trim():'';if(a||h)cuentasS[m]={a,h}});tplS={};for(const ch of ['wa','sms']){tplS[ch]={};for(const k of ['hi','note','bye']){const v=$('#tp_'+ch+'_'+k).value.trim();if(v)tplS[ch][k]=v}}write('suc-cuentas',cuentasS);write('suc-tpl',tplS);say('Guardado.')};
  if($('#tsd'))$('#tsd').onchange=async()=>{const on=$('#tsd').checked;try{const d=await api('/api/sucursal/tasa',on?{usaDueno:true}:{usaDueno:false,tasa:me.tasa||undefined});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;me.usaTasaDueno=!!d.usaTasaDueno;write('suc-yo',me);say(on?'Ahora usas la tasa del dueño.':'Ahora usas tu propia tasa.');accountView()}catch(e){$('#tsd').checked=!on;say(e.message)}};
@@ -1178,6 +1211,9 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-18-descarga',ir:'#cuenta',fecha:'2026-12-18T23:50:00Z',titulo:'Novedad: descarga la app de Android',texto:'En Cuenta ya puedes descargar la app de Android de la sucursal. En iPhone, la tarjeta te explica cómo añadirla a la pantalla de inicio.'},
+ {id:'app-2026-12-18-apk',ir:'#cuenta',hl:'[data-ac="avs"] summary',fecha:'2026-12-18T23:45:00Z',titulo:'Novedad: app de Android con avisos',texto:'Si instalas la APK de la sucursal, en Cuenta → «Avisos en el teléfono» puedes activar avisos con sonido de solicitudes nuevas, avisos del dueño y accesos por aprobar, aunque la app esté cerrada.'},
+ {id:'app-2026-12-18-pais',fecha:'2026-12-18T23:30:00Z',titulo:'Novedad: teléfonos con país',texto:'Al entrar y al escribir teléfonos ahora eliges el país (Cuba por defecto) y escribes solo el número, sin el +53.'},
  {id:'app-2026-12-18-mudanza',ir:'#cuenta',hl:'[data-ac="pto"] summary',fecha:'2026-12-18T23:00:00Z',titulo:'Novedad: avisa a tus clientes si cambias de lugar',texto:'En Mi punto de atención puedes escribir el motivo de un cambio de dirección o teléfono; tus clientes lo reciben y ven tu contacto nuevo en su app.'},
  {id:'app-2026-12-18-latido',fecha:'2026-12-18T22:00:00Z',titulo:'Novedad: resalte más breve',texto:'Cuando te llevamos a un botón desde un aviso, ahora lo resalta con un solo latido.'},
  {id:'app-2026-12-18-punto',ir:'#cuenta',hl:'[data-ac="pto"] summary',fecha:'2026-12-18T21:00:00Z',titulo:'Importante: pon tu dirección y contacto',texto:'En Cuenta → «Mi punto de atención» escribe tu municipio, dirección y teléfono. Pronto, cuando un cliente se registre por su municipio, la app le sugerirá la sucursal más cercana, y solo saldrán las que hayan completado estos datos.'},
@@ -1416,7 +1452,7 @@ function tourGo(i){
  d.querySelector('b').textContent=st.t;d.querySelector('p').textContent=st.x;
  d.querySelector('.tback').hidden=i===0;d.querySelector('.tskip').hidden=i===TOUR.length-1;
  d.querySelector('.tgo').textContent=i===TOUR.length-1?'Entendido':(i===0?'Empezar':'Siguiente');
- setTimeout(tourPlace,30);
+ setTimeout(()=>{window.__tourStep=1;tourPlace()},30);
  setTimeout(()=>{try{d.querySelector('.tgo').focus()}catch(e){}},60);
 }
 function tourPlace(){
@@ -1428,8 +1464,11 @@ function tourPlace(){
   let pr=d.querySelector('.tpr');if(!pr){pr=document.createElement('div');pr.className='tpr';pr.style.cssText='position:absolute;left:100px;top:100px;width:100px;height:100px;opacity:0;pointer-events:none';d.appendChild(pr)}
   const q=pr.getBoundingClientRect(),k=q.width/100||1,ox=q.left-100*k,oy=q.top-100*k,cx=v=>(v-ox)/k,cy=v=>(v-oy)/k;
   const r=el.getBoundingClientRect(),pad=4,rad=getComputedStyle(el).borderRadius;
+  const stepMove=window.__tourStep;window.__tourStep=0;
   sp.classList.remove('none');
   sp.style.cssText=`left:${cx(r.left-pad)}px;top:${cy(r.top-pad)}px;width:${(r.width+pad*2)/k}px;height:${(r.height+pad*2)/k}px;border-radius:calc(${rad&&rad!=='0px'?rad:'10px'} + ${pad}px)`;
+  /* salto limpio entre pasos: solo se desliza al cambiar de paso; los reajustes por scroll o cambios de pantalla no se animan */
+  if(!stepMove)sp.style.transition='none';
   const ch=card.offsetHeight*k,below=r.bottom+pad+14,room=innerHeight-below;
   card.style.top=cy(room>=ch+12?below:Math.max(12,r.top-pad-14-ch))+'px';
  }else{
@@ -1445,7 +1484,39 @@ function tourAuto(){
   setTimeout(()=>{if(token&&!locked&&!localStorage.getItem('suc-tour')&&!document.getElementById('tour')&&(location.hash===''||location.hash==='#inicio'))tourOpen()},1400);
  }catch(e){}
 }
-show();if(token)refresh();tourAuto();
+/* avisos del teléfono (solo en la app de Android): con la app cerrada, una revisión sin pantalla (?bg=1) manda avisos de lo nuevo */
+const BG=/[?&]bg=1/.test(location.search);
+const bgIds=(sl,av,rg)=>({sol:sl.map(x=>x.id),av:av.map(x=>x.id),reg:rg.map(x=>x.id)});
+function bgMark(){try{localStorage.setItem('suc-bg',JSON.stringify(bgIds(pending(),avisos,regs)))}catch(e){}}
+async function bgCheck(){
+ try{
+  if(token){
+   const [s,av,rg]=await Promise.all([api('/api/sucursal/solicitudes'),api('/api/sucursal/avisos').catch(()=>({avisos:[]})),api('/api/sucursal/registros').catch(()=>({registros:[]}))]);
+   const sl=(s.solicitudes||[]).filter(x=>x.etapa==='bandeja'),avl=av.avisos||[],rgl=rg.registros||[];
+   let prev=null;try{prev=JSON.parse(localStorage.getItem('suc-bg')||'null')}catch(e){}
+   if(prev){
+    sl.filter(x=>!(prev.sol||[]).includes(x.id)).slice(0,3).forEach(x=>Nativo.aviso('Solicitud nueva: '+cname(x),summary(x).slice(0,160),'#solicitudes'));
+    avl.filter(x=>!(prev.av||[]).includes(x.id)).slice(0,3).forEach(x=>Nativo.aviso(String(x.titulo||'Aviso del dueño').slice(0,120),String(x.texto||'').slice(0,160),'#avisos'));
+    rgl.filter(x=>!(prev.reg||[]).includes(x.id)).slice(0,3).forEach(x=>Nativo.aviso('Acceso por aprobar',(x.nombre||'Alguien')+' pide acceso a tu app','#accesos'));
+   }
+   localStorage.setItem('suc-bg',JSON.stringify(bgIds(sl,avl,rgl)));
+  }
+ }catch(e){}
+ try{Nativo.listo()}catch(e){}
+}
+function avisosBoxS(){
+ const b=$('#avbox');if(!b||!(window.Nativo&&Nativo.estado))return;
+ const e=Nativo.estado();
+ b.innerHTML=`<p>${e==='si'?'Activados ✓ Te avisamos con sonido aunque la app esté cerrada (solicitudes nuevas, avisos del dueño y accesos por aprobar). Se revisa cada 2 a 5 minutos.':e==='permiso'?'Android no deja mostrar avisos. Actívalos en Ajustes del teléfono › Aplicaciones › Scandell Sucursal › Notificaciones.':'Apagados. Actívalos para recibir un aviso con sonido cuando haya algo nuevo, aunque la app esté cerrada.'}</p>
+ <div class="actions"><button class="${e==='si'?'':'pri'}" id="avt">${e==='si'?'Apagar los avisos':'Activar los avisos'}</button></div>
+ ${e==='si'?`<small>${esc(Nativo.ultima?Nativo.ultima():'')}</small><div class="actions"><button id="avp">Probar un aviso ahora</button><button id="avb">Evitar que Android los retrase</button></div>`:''}`;
+ const re=()=>setTimeout(avisosBoxS,1500);
+ $('#avt').onclick=()=>{if(Nativo.estado()==='si')Nativo.apagar();else Nativo.activar();re()};
+ if($('#avp'))$('#avp').onclick=()=>{Nativo.probar();say('Debe salir un aviso con sonido en la barra del teléfono.')};
+ if($('#avb'))$('#avb').onclick=()=>Nativo.bateria();
+}
+if(BG){if(window.Nativo&&Nativo.aviso)setTimeout(bgCheck,300)}
+else{show();if(token)refresh();tourAuto();}
 
 /* Primera letra en mayúscula en los textos de la pantalla */
 (()=>{
