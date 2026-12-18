@@ -1525,6 +1525,7 @@ async function avisosWebS(b){
  const sub=await pushSub(),perm=Notification.permission;
  b.innerHTML=`<p>${sub&&perm==='granted'?'Activados ✓ Te avisamos en este teléfono cuando te llegue una solicitud, un aviso del dueño o un acceso por aprobar.':perm==='denied'?'Los avisos están bloqueados en este teléfono. Actívalos en Ajustes → Notificaciones → esta app.':'Recibe un aviso en el teléfono cuando te llegue algo nuevo, aunque tengas la app cerrada.'}</p>
  <div class="actions"><button class="${sub&&perm==='granted'?'':'pri'}" id="avw">${sub&&perm==='granted'?'Apagar los avisos':'Activar los avisos'}</button></div>`;
+ if(!document.body.contains(b))return;
  $('#avw').onclick=async()=>{
   try{
    if(sub&&perm==='granted'){await api('/api/sucursal/push/baja',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();say('Avisos apagados.');return avisosBoxS()}
