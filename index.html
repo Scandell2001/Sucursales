@@ -388,7 +388,7 @@ function telVal(id){
 function apkCard(){
  if(window.Nativo)return '';
  const ua=navigator.userAgent||'';
- if(!/iPhone|iPad|iPod/i.test(ua))return `<div class="card"><b>📱 App de Android</b><small>Instálala para abrirla más rápido y recibir avisos con sonido aunque esté cerrada.</small><div class="actions"><a class="btn pri" href="Scandell-Sucursal.apk" download>Descargar la app</a></div><small>Al abrir el archivo, Android puede pedirte permitir «instalar apps de esta fuente»: acepta y toca Instalar.</small></div>`;
+ if(!/iPhone|iPad|iPod/i.test(ua))return `<div class="card"><b>📱 App de Android</b><small>Instálala para abrirla más rápido y recibir avisos con sonido aunque esté cerrada.</small><div class="actions"><a class="btn pri" href="Panel-Sucursal.apk" download>Descargar la app</a></div><small>Al abrir el archivo, Android puede pedirte permitir «instalar apps de esta fuente»: acepta y toca Instalar.</small></div>`;
  if(/iPhone|iPad|iPod/i.test(ua))return `<div class="card"><b>📱 Instalar en iPhone</b><small>En Safari toca Compartir (el cuadro con la flecha) y elige «Añadir a pantalla de inicio». Así la usas como una app.</small></div>`;
  return '';
 }
@@ -1211,6 +1211,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-18-nombre',fecha:'2026-12-19T00:10:00Z',titulo:'Novedad: nombre neutro de la app',texto:'La app de Android se llama ahora «Panel Sucursal». Para ver el nombre nuevo en el icono, instala de nuevo la APK.'},
  {id:'app-2026-12-18-descarga',ir:'#cuenta',fecha:'2026-12-18T23:50:00Z',titulo:'Novedad: descarga la app de Android',texto:'En Cuenta ya puedes descargar la app de Android de la sucursal. En iPhone, la tarjeta te explica cómo añadirla a la pantalla de inicio.'},
  {id:'app-2026-12-18-apk',ir:'#cuenta',hl:'[data-ac="avs"] summary',fecha:'2026-12-18T23:45:00Z',titulo:'Novedad: app de Android con avisos',texto:'Si instalas la APK de la sucursal, en Cuenta → «Avisos en el teléfono» puedes activar avisos con sonido de solicitudes nuevas, avisos del dueño y accesos por aprobar, aunque la app esté cerrada.'},
  {id:'app-2026-12-18-pais',fecha:'2026-12-18T23:30:00Z',titulo:'Novedad: teléfonos con país',texto:'Al entrar y al escribir teléfonos ahora eliges el país (Cuba por defecto) y escribes solo el número, sin el +53.'},
@@ -1507,7 +1508,7 @@ async function bgCheck(){
 function avisosBoxS(){
  const b=$('#avbox');if(!b||!(window.Nativo&&Nativo.estado))return;
  const e=Nativo.estado();
- b.innerHTML=`<p>${e==='si'?'Activados ✓ Te avisamos con sonido aunque la app esté cerrada (solicitudes nuevas, avisos del dueño y accesos por aprobar). Se revisa cada 2 a 5 minutos.':e==='permiso'?'Android no deja mostrar avisos. Actívalos en Ajustes del teléfono › Aplicaciones › Scandell Sucursal › Notificaciones.':'Apagados. Actívalos para recibir un aviso con sonido cuando haya algo nuevo, aunque la app esté cerrada.'}</p>
+ b.innerHTML=`<p>${e==='si'?'Activados ✓ Te avisamos con sonido aunque la app esté cerrada (solicitudes nuevas, avisos del dueño y accesos por aprobar). Se revisa cada 2 a 5 minutos.':e==='permiso'?'Android no deja mostrar avisos. Actívalos en Ajustes del teléfono › Aplicaciones › Panel Sucursal › Notificaciones.':'Apagados. Actívalos para recibir un aviso con sonido cuando haya algo nuevo, aunque la app esté cerrada.'}</p>
  <div class="actions"><button class="${e==='si'?'':'pri'}" id="avt">${e==='si'?'Apagar los avisos':'Activar los avisos'}</button></div>
  ${e==='si'?`<small>${esc(Nativo.ultima?Nativo.ultima():'')}</small><div class="actions"><button id="avp">Probar un aviso ahora</button><button id="avb">Evitar que Android los retrase</button></div>`:''}`;
  const re=()=>setTimeout(avisosBoxS,1500);
