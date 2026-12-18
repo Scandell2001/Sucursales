@@ -361,6 +361,7 @@ function loginView(){
 /* ---------- solicitudes ---------- */
 /* ---------- inicio ---------- */
 let homeAcc={res:true,cer:false};
+const puntoOk=()=>!!(me&&me.punto&&me.punto.completo);
 function homeView(){
  const hr=new Date().getHours(),hi=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches';
  const cobrar=facts.filter(x=>x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado);
@@ -376,6 +377,7 @@ function homeView(){
  pending().slice(0,3).forEach(x=>items.push(`<a class="card" href="#sol-${esc(x.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Solicitud por revisar</span><div class="row"><b>${esc(cname(x))}</b><small>${x.articulos.length} artículo${x.articulos.length>1?'s':''}</small></div></a>`));
  const idx=x=>facts.indexOf(x);
  cobrar.slice(0,4).forEach(x=>items.push(`<a class="card" href="#factura-${idx(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Por cobrar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)}</small></div><b>${esc(x.f.resta)}</b></div></a>`));
+ if(!puntoOk())items.unshift(`<a class="card" href="#cuenta" data-pto="1" style="display:block;color:inherit;text-decoration:none;border:2px solid var(--gold)"><span class="tagc">📍 Completa tu punto de atención</span><div class="row"><b>Pon tu municipio, dirección y teléfono</b><small>Para sugerirte a los clientes cercanos</small></div></a>`);
  app.innerHTML=`<h2>${hi}</h2><p class="muted" style="margin:0">${esc(me.nombre)} · ${new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})}</p>
  <div class="hg">
   ${tile('#solicitudes','Solicitudes por revisar',np,np?'Toca para revisarlas':'Todo al día',np>0)}
@@ -1061,6 +1063,13 @@ function accountView(){
  <button type="button" class="btn" id="tourAgain">🔦 Ver el tutorial</button>
  <a class="btn" href="#reporte">Enviar un comentario o reporte</a>
  ${clientLink()?`<div class="card"><b>Enlace para mis clientes</b><small>Mándalo a tus clientes. Al abrirlo e instalar la app, saldrá con tu nombre y tu logo.</small><input id="clk" readonly value="${esc(clientLink())}" style="margin:8px 0"><button id="clc">Copiar enlace</button></div>`:''}
+ <details class="acc" data-ac="pto"${accOpen.includes('pto')||!puntoOk()?' open':''}><summary>📍 Mi punto de atención${puntoOk()?'':' ⚠️ falta completar'}</summary><div class="card"><small>Aquí dices dónde atiendes y cómo contactarte. Así, cuando un cliente nuevo se registre por su municipio, la app podrá sugerirle tu sucursal si le queda cerca. Los clientes verán tu municipio, dirección, teléfono y horario.</small>
+ <label for="pp">Provincia</label><select id="pp">${((me.provincias||[]).length?me.provincias:[(me.punto&&me.punto.provincia)||'']).map(v=>`<option${v===((me.punto&&me.punto.provincia)||'')?' selected':''}>${esc(v)}</option>`).join('')}</select>
+ <label for="pm">Municipio</label><input id="pm" maxlength="60" value="${esc((me.punto&&me.punto.municipio)||'')}" placeholder="Ej.: Holguín">
+ <label for="pd">Dirección</label><input id="pd" maxlength="160" value="${esc((me.punto&&me.punto.direccion)||'')}" placeholder="Calle, número, entre calles, reparto">
+ <label for="pt">Teléfono de contacto</label><input id="pt" inputmode="tel" maxlength="20" value="${esc((me.punto&&me.punto.telefono)||'')}" placeholder="Ej.: 5xxxxxxx">
+ <label for="ph">Horario (opcional)</label><input id="ph" maxlength="80" value="${esc((me.punto&&me.punto.horario)||'')}" placeholder="Ej.: Lunes a sábado, 9 a 6">
+ <button class="pri" id="pgs">Guardar mi punto de atención</button></div></details>
  <details class="acc" data-ac="grp"${accOpen.includes('grp')?' open':''}><summary>👥 Grupo de WhatsApp de mis clientes${grp.pedidos>0?' ('+grp.pedidos+' piden el enlace)':''}</summary><div class="card"><small>${grp.enlace?'Tus clientes ven este enlace en su app (Cuenta) y pueden unirse con un toque.':'Aún no pusiste tu enlace. '+(grp.pedidos>0?grp.pedidos+(grp.pedidos===1?' cliente lo solicita.':' clientes lo solicitan.'):'Tus clientes podrán pedirlo desde su app.')}</small>
  <label for="gl">Enlace del grupo</label><input id="gl" inputmode="url" autocapitalize="none" maxlength="80" placeholder="https://chat.whatsapp.com/…" value="${esc(grp.enlace||'')}"><button class="pri" id="gg">Guardar enlace</button><small>En WhatsApp: abre tu grupo, toca su nombre y elige «Invitar mediante enlace». Dejar vacío lo quita.</small></div></details>
  <details class="acc" data-ac="cta"${accOpen.includes('cta')?' open':''}><summary>💼 Mi cuenta con el dueño</summary><div class="card" id="ctn"><small>Cargando…</small></div>
@@ -1141,6 +1150,7 @@ function accountView(){
   $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value,destino:(cuentaDe($('#rm1').value)||{}).info||''});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
  };
  if($('#clc'))$('#clc').onclick=async()=>{try{await navigator.clipboard.writeText(clientLink());say('Enlace copiado.')}catch(e){$('#clk').select();say('Mantén el dedo sobre el enlace para copiarlo.')}};
+ $('#pgs').onclick=async()=>{try{const d=await api('/api/sucursal/punto',{provincia:$('#pp').value,municipio:$('#pm').value.trim(),direccion:$('#pd').value.trim(),telefono:$('#pt').value.trim(),horario:$('#ph').value.trim()});me.punto=d.punto;say('Listo, guardé tu punto de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
  $('#gg').onclick=async()=>{try{const d=await api('/api/sucursal/grupo',{enlace:$('#gl').value.trim()});grp={enlace:d.enlace,pedidos:d.enlace?0:grp.pedidos};write('suc-grupo',grp);say(d.enlace?'Enlace guardado. Tus clientes ya lo ven.':'Enlace quitado.');accountView()}catch(err){say(err.message)}};
  $('#mgs').onclick=()=>{cuentasS={};CTA_M.forEach((m,n)=>{const a=$('#ca'+n).value.trim(),h=$('#ch'+n)?$('#ch'+n).value.trim():'';if(a||h)cuentasS[m]={a,h}});tplS={};for(const ch of ['wa','sms']){tplS[ch]={};for(const k of ['hi','note','bye']){const v=$('#tp_'+ch+'_'+k).value.trim();if(v)tplS[ch][k]=v}}write('suc-cuentas',cuentasS);write('suc-tpl',tplS);say('Guardado.')};
  if($('#tsd'))$('#tsd').onchange=async()=>{const on=$('#tsd').checked;try{const d=await api('/api/sucursal/tasa',on?{usaDueno:true}:{usaDueno:false,tasa:me.tasa||undefined});me.tasa=d.tasa;me.tasaFecha=d.tasaFecha;me.usaTasaDueno=!!d.usaTasaDueno;write('suc-yo',me);say(on?'Ahora usas la tasa del dueño.':'Ahora usas tu propia tasa.');accountView()}catch(e){$('#tsd').checked=!on;say(e.message)}};
@@ -1167,6 +1177,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-18-punto',ir:'#cuenta',hl:'[data-ac="pto"] summary',fecha:'2026-12-18T21:00:00Z',titulo:'Importante: pon tu dirección y contacto',texto:'En Cuenta → «Mi punto de atención» escribe tu municipio, dirección y teléfono. Pronto, cuando un cliente se registre por su municipio, la app le sugerirá la sucursal más cercana, y solo saldrán las que hayan completado estos datos.'},
  {id:'app-2026-12-18-inicio',fecha:'2026-12-18T20:00:00Z',titulo:'Novedad: Inicio más limpio',texto:'En «Para atender» ves los 5 asuntos más importantes y el resto queda en «Ver N más».'},
  {id:'app-2026-12-18-resalte',fecha:'2026-12-18T19:00:00Z',ir:'#cuenta',hl:'#tourAgain',titulo:'Novedad: te mostramos dónde está el cambio',texto:'Cuando abras un aviso que habla de un botón o una sección en concreto, la app te lleva ahí y lo resalta un momento con un pequeño zoom. Toca este aviso para probarlo.'},
  {id:'app-2026-12-18-regalos',ir:'#cuenta',hl:'[data-ac="reg"] summary',fecha:'2026-12-18T18:00:00Z',titulo:'Novedad: pedidos y envíos juntos, y regalos para clientes',texto:'En Facturas ahora ves cada pedido y su envío en una sola línea; al tocarla, dos botones (Pedido / Envío) muestran cada factura, tu ganancia y cuánto queda para regalos. En Cuenta → «Regalos para clientes» eliges qué % de la ganancia cobrada apartas para regalos y registras lo que retiras.'},
