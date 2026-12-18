@@ -1095,7 +1095,7 @@ function accountView(){
  <a class="btn" href="#reporte">Enviar un comentario o reporte</a>
  ${apkCard()}
  ${clientLink()?`<div class="card"><b>Enlace para mis clientes</b><small>Mándalo a tus clientes. Al abrirlo e instalar la app, saldrá con tu nombre y tu logo.</small><input id="clk" readonly value="${esc(clientLink())}" style="margin:8px 0"><button id="clc">Copiar enlace</button></div>`:''}
- ${window.Nativo&&Nativo.estado?`<details class="acc" data-ac="avs"${accOpen.includes('avs')?' open':''}><summary>🔔 Avisos en el teléfono</summary><div class="card" id="avbox"></div></details>`:''}
+ <details class="acc" data-ac="avs"${accOpen.includes('avs')?' open':''}><summary>🔔 Avisos en el teléfono</summary><div class="card" id="avbox"></div></details>
  <details class="acc" data-ac="pto"${accOpen.includes('pto')||!puntoOk()?' open':''}><summary>📍 Mi punto de atención${puntoOk()?'':' ⚠️ falta completar'}</summary><div class="card"><small>Aquí dices dónde atiendes y cómo contactarte. Así, cuando un cliente nuevo se registre por su municipio, la app podrá sugerirle tu sucursal si le queda cerca. Los clientes verán tu municipio, dirección, teléfono y horario.</small>
  <label for="pp">Provincia</label><select id="pp">${((me.provincias||[]).length?me.provincias:[(me.punto&&me.punto.provincia)||'']).map(v=>`<option${v===((me.punto&&me.punto.provincia)||'')?' selected':''}>${esc(v)}</option>`).join('')}</select>
  <label for="pm">Municipio</label><input id="pm" maxlength="60" value="${esc((me.punto&&me.punto.municipio)||'')}" placeholder="Ej.: Holguín">
@@ -1212,6 +1212,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-19-push',fecha:'2026-12-19T03:00:00Z',titulo:'Novedad: avisos también en iPhone',texto:'En Cuenta → «Avisos en el teléfono» ya puedes activar los avisos en iPhone (con la app instalada en la pantalla de inicio) y en Chrome. Te avisan cuando te llega una solicitud, un aviso del dueño o un acceso por aprobar.',ir:'#cuenta'},
  {id:'app-2026-12-19-habana',fecha:'2026-12-19T02:30:00Z',titulo:'Novedad: La Habana ya tiene servicio',texto:'Avisamos a todos los clientes de que ya llegamos a La Habana. Las provincias con servicio salen en «Lo que viene» de la app de clientes.'},
  {id:'app-2026-12-19-safari',fecha:'2026-12-19T02:00:00Z',titulo:'Arreglo: error al entrar desde iPhone',texto:'Si no había conexión, Safari mostraba «Attempted to assign to readonly property» en vez del aviso de conexión. Ahora dice «Sin conexión» y qué pasó.'},
  {id:'app-2026-12-18-cerca',ir:'#cuenta',hl:'[data-ac="pto"] summary',fecha:'2026-12-19T01:10:00Z',titulo:'Novedad: tus nuevos clientes ven dónde estás',texto:'Al registrarse, el cliente ve tu nombre y el municipio de tu punto de atención. Completa tu punto en Cuenta para que aparezca.'},
@@ -1512,8 +1513,32 @@ async function bgCheck(){
  }catch(e){}
  try{Nativo.listo()}catch(e){}
 }
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const u8=t=>{const p='='.repeat((4-t.length%4)%4),r=atob((t+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+async function pushSub(){try{const r=await navigator.serviceWorker.ready;return await r.pushManager.getSubscription()}catch(e){return null}}
+async function avisosWebS(b){
+ const ok='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ if(!ok){
+  b.innerHTML=IOS&&!STANDALONE?'<p>Para recibir avisos en tu iPhone, primero instala la app: en Safari toca <b>Compartir</b> (el cuadrado con la flecha) → <b>Añadir a pantalla de inicio</b>. Ábrela desde ese icono, entra con tu PIN y vuelve aquí a activar los avisos.</p>':'<p>Este navegador no permite avisos. Prueba con Chrome, o con la app de Android (arriba, «Descargar la app»).</p>';
+  return;
+ }
+ const sub=await pushSub(),perm=Notification.permission;
+ b.innerHTML=`<p>${sub&&perm==='granted'?'Activados ✓ Te avisamos en este teléfono cuando te llegue una solicitud, un aviso del dueño o un acceso por aprobar.':perm==='denied'?'Los avisos están bloqueados en este teléfono. Actívalos en Ajustes → Notificaciones → esta app.':'Recibe un aviso en el teléfono cuando te llegue algo nuevo, aunque tengas la app cerrada.'}</p>
+ <div class="actions"><button class="${sub&&perm==='granted'?'':'pri'}" id="avw">${sub&&perm==='granted'?'Apagar los avisos':'Activar los avisos'}</button></div>`;
+ $('#avw').onclick=async()=>{
+  try{
+   if(sub&&perm==='granted'){await api('/api/sucursal/push/baja',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();say('Avisos apagados.');return avisosBoxS()}
+   const p=await Notification.requestPermission();if(p!=='granted'){say('No se dio permiso para los avisos.');return avisosBoxS()}
+   const k=await api('/api/push/clave');const r=await navigator.serviceWorker.ready;
+   const s2=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(k.clave)});
+   await api('/api/sucursal/push',{endpoint:s2.endpoint});say('Avisos activados. Te llegarán aquí.');
+  }catch(e){say('No se pudieron activar los avisos: '+(e&&e.message||e))}
+  avisosBoxS();
+ };
+}
 function avisosBoxS(){
- const b=$('#avbox');if(!b||!(window.Nativo&&Nativo.estado))return;
+ const b=$('#avbox');if(!b)return;
+ if(!(window.Nativo&&Nativo.estado))return void avisosWebS(b);
  const e=Nativo.estado();
  b.innerHTML=`<p>${e==='si'?'Activados ✓ Te avisamos con sonido aunque la app esté cerrada (solicitudes nuevas, avisos del dueño y accesos por aprobar). Se revisa cada 2 a 5 minutos.':e==='permiso'?'Android no deja mostrar avisos. Actívalos en Ajustes del teléfono › Aplicaciones › Panel Sucursal › Notificaciones.':'Apagados. Actívalos para recibir un aviso con sonido cuando haya algo nuevo, aunque la app esté cerrada.'}</p>
  <div class="actions"><button class="${e==='si'?'':'pri'}" id="avt">${e==='si'?'Apagar los avisos':'Activar los avisos'}</button></div>
