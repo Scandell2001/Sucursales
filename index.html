@@ -135,6 +135,9 @@ details.sendmenu{background:none;border:0;border-radius:0;padding:0;box-shadow:n
 #tour .tbtn .tskip{background:none;border:0;box-shadow:none;flex:none;white-space:nowrap;color:#6d6670;text-decoration:underline;padding:0 8px;min-width:0;width:auto}
 #tour .tbtn .tgo{margin-left:auto}
 @media (prefers-reduced-motion:reduce){#tour .tsp{transition:none}}
+@keyframes hlpz{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(214,51,108,0)}25%{transform:scale(1.07);box-shadow:0 0 0 6px rgba(214,51,108,.35)}50%{transform:scale(.99)}75%{transform:scale(1.05);box-shadow:0 0 0 5px rgba(214,51,108,.25)}}
+.hlp{animation:hlpz 1.1s ease-in-out 2;position:relative;z-index:2}
+@media (prefers-reduced-motion:reduce){.hlp{animation:none;outline:3px solid var(--pk);outline-offset:2px}}
 </style>
 </head>
 <body>
@@ -706,7 +709,7 @@ async function envioForm(id){
  };
 }
 /* ---------- facturas de la sucursal: lista y factura dibujada con su marca ---------- */
-let facts=read('suc-facturas')||[],fq='',ftipo='todas',fsort='rec',csort='nom',cfil='todos';
+let facts=read('suc-facturas')||[],fq='',ftipo='junto',fsort='rec',csort='nom',cfil='todos';
 const owe=x=>x&&x.f&&!x.cancelado?(parseFloat(String(x.f.resta||'0').replace(',','.'))||0):0;
 /* desde cuándo espera cada factura por publicar (se anota la primera vez que la app la ve) */
 function esperaDe(x){const m=read('suc-espera')||{},k=x.cliente+'|'+x.f.numero;return m[k]?Date.parse(m[k]):0}
@@ -721,14 +724,17 @@ async function loadFacts(){const d=await api('/api/sucursal/facturas');facts=(d.
 function invoicesView(){
  const draw=()=>{
   const q=fq.trim().toLowerCase();
-  const l=facts.map((x,i)=>({x,i})).filter(({x})=>(ftipo==='todas'||(ftipo==='pagar'?x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado:x.tipo===ftipo))&&(!q||(x.nombre+' '+x.f.numero).toLowerCase().includes(q)));
+  const l=facts.map((x,i)=>({x,i})).filter(({x})=>(ftipo==='junto'||ftipo==='todas'||(ftipo==='pagar'?x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado:x.tipo===ftipo))&&(!q||(x.nombre+' '+x.f.numero).toLowerCase().includes(q)));
   const dt=o=>String(o.x.f.fecha||'');
   l.sort(fsort==='ant'?(a,b)=>dt(a).localeCompare(dt(b)):fsort==='deu'?(a,b)=>owe(b.x)-owe(a.x)||dt(b).localeCompare(dt(a)):fsort==='nom'?(a,b)=>String(a.x.nombre||'').localeCompare(String(b.x.nombre||''),'es')||dt(b).localeCompare(dt(a)):(a,b)=>dt(b).localeCompare(dt(a)));
+  if(ftipo==='junto'){const gs=new Map();l.forEach(o=>{const k=o.x.grupo||('s'+o.i);if(!gs.has(k))gs.set(k,[]);gs.get(k).push(o)});
+   $('#fl').innerHTML=[...gs.entries()].map(([k,a])=>{const pe=a.find(o=>o.x.tipo==='pedido'),en=a.find(o=>o.x.tipo==='envio'),x0=a[0].x,debe=a.reduce((t,o)=>t+owe(o.x),0),can=a.every(o=>o.x.cancelado);
+    return `<a class="card" href="#orden-${encodeURIComponent(k)}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x0.nombre||'Cliente')}</b><small>${pe?'Pedido '+esc(pe.x.f.numero):'Sin factura de pedido'} · ${en?'Envío '+esc(en.x.f.numero):'sin envío aún'}</small><small>${esc(fdate(x0.f.fecha))}</small></div><div style="text-align:right"><b>${can?'Cancelado':debe>0?'Por cobrar '+debe.toFixed(2)+' USD':'Al día'}</b><small>${pe&&pe.x.espera&&!pe.x.cancelado?'⏳ Por publicar':pe?esc(pe.x.f.estado||''):''}${pe&&en?' · ':''}${en?'Envío '+esc(String(en.x.f.estado||'').toLowerCase()):''}</small></div></div></a>`}).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;return}
   $('#fl').innerHTML=l.map(({x,i})=>`<a class="card" href="#factura-${i}" style="display:block;color:inherit;text-decoration:none"><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)} · ${esc(fdate(x.f.fecha))}</small></div><div style="text-align:right"><b>${esc(x.f.total)}</b><small>${x.cancelado?'Cancelado':x.espera?'⏳ Por publicar':esc(x.f.estado||'')}</small>${revTag(x)?`<small>${esc(revTag(x))}</small>`:''}${x.oculta?`<small>🙈 ${x.oculta==='quitado'?'Lo quitó de su lista':'Lo archivó'}</small>`:''}${tardaX(x)?`<small>⏰ ${esc(esperaTxt(x))}</small>`:''}</div></div></a>`).join('')||`<div class="card">${facts.length?'Ninguna factura coincide.':'Aquí aparecerán las facturas de tus clientes cuando el dueño apruebe sus pedidos y cuando hagas facturas de envío.'}</div>`;
  };
  app.innerHTML=`<h2>Facturas</h2><p class="muted">Todas las facturas de tus clientes. Ábrelas para enviarlas por WhatsApp o guardarlas.</p>
  <input id="fq" type="search" placeholder="Buscar cliente o número" value="${esc(fq)}">
- <div class="seg" id="ft" style="margin-top:10px">${[['todas','Todas'],['pedido','Pedidos'],['envio','Envíos'],['pagar','Por cobrar']].map(([v,t])=>`<button data-v="${v}" class="${ftipo===v?'on':''}">${t}</button>`).join('')}</div>
+ <div class="seg" id="ft" style="margin-top:10px">${[['junto','Todos juntos'],['pedido','Pedidos'],['envio','Envíos'],['pagar','Por cobrar']].map(([v,t])=>`<button data-v="${v}" class="${ftipo===v?'on':''}">${t}</button>`).join('')}</div>
  <label for="fs" style="margin-top:10px">Ordenar por</label><select id="fs">${[['rec','Más recientes'],['ant','Más antiguas'],['deu','Mayor deuda'],['nom','Cliente A–Z']].map(([v,t])=>`<option value="${v}" ${fsort===v?'selected':''}>${t}</option>`).join('')}</select><div id="fl"></div>`;
  draw();
  $('#fs').onchange=e=>{fsort=e.target.value;draw()};
@@ -858,6 +864,29 @@ async function sheetView(i){
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return}}catch(e){if(e&&e.name==='AbortError')return}
   window.open(waLink(x.telefono,text),'_blank','noopener');say('Se abrió WhatsApp con el mensaje. Guarda la imagen y adjúntala.');
  };
+}
+let ordTab='';
+async function ordenView(key){
+ const l=facts.map((x,i)=>({x,i})).filter(({x})=>(x.grupo||'')===key),pe=l.find(o=>o.x.tipo==='pedido'),en=l.find(o=>o.x.tipo==='envio');
+ if(!l.length){app.innerHTML='<div class="card">No encontré ese pedido.</div><a class="btn" href="#facturas">Volver</a>';return}
+ if(!(ordTab==='pedido'&&pe)&&!(ordTab==='envio'&&en))ordTab=pe?'pedido':'envio';
+ if(!(cuenta&&cuenta.regalos)){try{await loadCuenta()}catch(e){}}
+ const rg=(cuenta&&cuenta.regalos)||{pct:0},tasa=(cuenta&&cuenta.tasa)||0,o=ordTab==='pedido'?pe:en,x=o.x,f=x.f;
+ const gan=en?en.x.ganancia||0:0,ganC=en?en.x.gananciaCobrada||0:0,para=Math.round(ganC*(rg.pct||0)/100);
+ const cup=c=>tasa?' · '+cupT(c/100*tasa):'';
+ const envOk=en?(owe(en.x)>0?'Envío incompleto: falta cobrar '+owe(en.x).toFixed(2)+' USD':'Envío completo y cobrado'):'Todavía no hay factura de envío';
+ app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${pe?'Pedido '+esc(pe.x.f.numero):'Sin factura de pedido'}${en?' · Envío '+esc(en.x.f.numero):''}</p>
+ <div class="seg" id="ot" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button data-v="pedido" class="${ordTab==='pedido'?'on':''}" ${pe?'':'disabled'}>Pedido</button><button data-v="envio" class="${ordTab==='envio'?'on':''}" ${en?'':'disabled'}>Envío</button></div>
+ <div class="card" style="margin-top:10px"><h4 style="margin:0 0 6px">${o.x.tipo==='envio'?'Factura de envío':'Factura del pedido'} ${esc(f.numero)}</h4><small>${esc(fdate(f.fecha))} · ${o.x.cancelado?'Cancelada':esc(f.estado||'')}</small>
+ <div class="row" style="margin-top:8px"><span>Total</span><b>${esc(f.total)}</b></div>${f.pagado?`<div class="row"><span>Pagado</span><span>${esc(f.pagado)}</span></div>`:''}<div class="row"><span>Por pagar</span><b>${esc(f.resta)}</b></div>
+ ${o.x.tipo==='envio'?`<div class="row"><span>Mi ganancia en este envío</span><b>${usdT(gan)}</b></div>`:`<small>La ganancia del pedido no se cuenta aquí; tú ganas en los envíos.</small>`}
+ <a class="btn" href="#factura-${o.i}" style="margin-top:10px">Abrir la factura (enviar o guardar)</a></div>
+ <div class="card"><b>${esc(envOk)}</b>
+ <div class="row" style="margin-top:8px"><span>Ganancia del envío</span><span>${usdT(gan)}</span></div><div class="row"><span>De esa ganancia ya cobrada</span><span>${usdT(ganC)}</span></div>
+ <div class="row"><b>Ganancia general</b><b>${usdT(gan)}</b></div>
+ ${rg.pct>0?`<hr><div class="row"><span>Para regalos (${esc(String(rg.pct))}% de lo cobrado)</span><b>${usdT(para)}${esc(cup(para))}</b></div>`:`<small style="margin-top:8px">Para apartar un % de la ganancia para regalos, actívalo en Cuenta → 🎁 Regalos para clientes.</small>`}</div>
+ <a class="btn" href="#facturas">Volver a las facturas</a>`;
+ app.querySelectorAll('#ot button').forEach(b=>b.onclick=()=>{ordTab=b.dataset.v;ordenView(key)});
 }
 function invoiceView(ref){
  const [id,n]=ref.split('.'),c=clients.find(x=>x.id===id);
@@ -1036,6 +1065,7 @@ function accountView(){
  <label for="gl">Enlace del grupo</label><input id="gl" inputmode="url" autocapitalize="none" maxlength="80" placeholder="https://chat.whatsapp.com/…" value="${esc(grp.enlace||'')}"><button class="pri" id="gg">Guardar enlace</button><small>En WhatsApp: abre tu grupo, toca su nombre y elige «Invitar mediante enlace». Dejar vacío lo quita.</small></div></details>
  <details class="acc" data-ac="cta"${accOpen.includes('cta')?' open':''}><summary>💼 Mi cuenta con el dueño</summary><div class="card" id="ctn"><small>Cargando…</small></div>
  <button class="pri" id="rmb">Registrar una remesa al dueño</button><div id="rmf"></div><div id="rml"></div></details>
+ <details class="acc" data-ac="reg"${accOpen.includes('reg')?' open':''}><summary>🎁 Regalos para clientes</summary><div class="card" id="rgl"><small>Cargando…</small></div></details>
  <details class="acc" data-ac="cam"${accOpen.includes('cam')?' open':''}><summary>💱 Cargos por cambio y tasa</summary><h4 style="margin:8px 0 4px">Cargos por cambio</h4><div class="card" id="crg"><small>Cargando…</small></div>
  <h4 style="margin:12px 0 4px">Tasa de cambio</h4><div class="card"><small>Cuántos CUP vale 1 USD en tu provincia. La ven tus clientes en sus pagos y se usa en sus facturas.</small>
  ${shop.tasaDueno?`<div class="row"><span>Tasa de referencia (Dueño)</span><b>${esc(String(shop.tasaDueno))}</b></div>`:''}
@@ -1055,7 +1085,21 @@ function accountView(){
  <button id="out" class="bad" style="margin-top:22px">Salir</button>
  <p class="muted center" style="margin-top:18px">Versión ${APP_VER}</p><button id="upd">Buscar actualización</button>${offline?'<p class="muted center">Sin conexión: mostrando lo último guardado.</p>':''}`;
  const mt=r=>r.metodo==='Transferencia CUP'?cupT(r.monto)+' a '+r.tasa+' ('+usdT(r.usd)+')':usdT(r.usd);
+ const pintaReg=d=>{
+  const r=d&&d.regalos;if(!r||!$('#rgl'))return;const cup=c=>d.tasa?' · '+cupT(c/100*d.tasa):'';
+  $('#rgl').innerHTML=`<small>Aparta un porcentaje de la ganancia ya cobrada de tus envíos para regalar a tus clientes. Lo que retires sale de ahí y no cambia lo que le debes al dueño.</small>
+  <label for="rgp">Porcentaje de la ganancia para regalos</label><div class="row"><input id="rgp" inputmode="decimal" value="${esc(String(r.pct||0))}" style="max-width:90px"><button id="rgg" class="pri">Guardar %</button></div>
+  <div class="row" style="margin-top:10px"><span>Ganancia ya cobrada</span><span>${usdT(r.gananciaCobrada)}</span></div><div class="row"><span>Reservado para regalos</span><span>${usdT(r.fondo)}</span></div><div class="row"><span>Ya retirado</span><span>− ${usdT(r.retirado)}</span></div>
+  <div class="row"><b>Disponible para regalos</b><b>${usdT(r.disponible)}${esc(cup(r.disponible))}</b></div>
+  ${r.disponible>0?`<label for="rgm">Retirar (USD)</label><input id="rgm" inputmode="decimal" placeholder="Ej. 3.50"><label for="rgn">Para qué (opcional)</label><input id="rgn" maxlength="120" placeholder="Ej. regalo de cumpleaños de Ana"><button id="rgr" class="pri">Retirar para regalos</button>`:''}
+  ${(r.lista||[]).length?`<h4 style="margin:12px 0 4px">Retiros</h4>${r.lista.slice(0,15).map(x=>`<div class="row"><div><b>${x.anulado?'<s>'+usdT(x.usd)+'</s>':usdT(x.usd)}</b><small>${esc(String(x.fecha).slice(0,10))}${x.nota?' · '+esc(x.nota):''}</small></div>${x.anulado?'<small>Anulado</small>':`<button data-rga="${esc(x.id)}">Anular</button>`}</div>`).join('')}`:''}`;
+  const nuevo=d2=>{cuenta=d2;write('suc-cuenta',d2);pintaReg(d2);if($('#ctn'))pintaCta(d2)};
+  $('#rgg').onclick=async()=>{try{nuevo(await api('/api/sucursal/regalos/config',{pct:$('#rgp').value}));say('Porcentaje guardado.')}catch(err){say(err.message)}};
+  if($('#rgr'))$('#rgr').onclick=async()=>{try{nuevo(await api('/api/sucursal/regalo',{usd:$('#rgm').value,nota:$('#rgn').value}));say('Retiro registrado.')}catch(err){say(err.message)}};
+  app.querySelectorAll('[data-rga]').forEach(b=>b.onclick=async()=>{try{nuevo(await api('/api/sucursal/regalo/anular',{id:b.dataset.rga}));say('Retiro anulado.')}catch(err){say(err.message)}});
+ };
  const pintaCta=d=>{
+  pintaReg(d);
   const u=usdT;
   $('#ctn').innerHTML=`<small>Saldo que debo al dueño</small><b style="font-size:26px">${u(d.saldo)}</b><hr>
   <div class="row"><span>Mis envíos (${Math.round((d.air+d.sea)*100)/100} lb)</span><span>${u(d.debe)}</span></div>
@@ -1123,7 +1167,9 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
- {id:'app-2026-12-17-tutorial',fecha:'2026-12-17T21:00:00Z',titulo:'Tutorial guiado',texto:'Cuando abras tu panel por primera vez en un teléfono, una guía te señala dónde están las solicitudes, tus clientes, las facturas, los avisos y tu cuenta. Puedes saltarla y repetirla desde Cuenta → «Ver el tutorial».'},
+ {id:'app-2026-12-18-resalte',fecha:'2026-12-18T19:00:00Z',ir:'#cuenta',hl:'#tourAgain',titulo:'Novedad: te mostramos dónde está el cambio',texto:'Cuando abras un aviso que habla de un botón o una sección en concreto, la app te lleva ahí y lo resalta un momento con un pequeño zoom. Toca este aviso para probarlo.'},
+ {id:'app-2026-12-18-regalos',ir:'#cuenta',hl:'[data-ac="reg"] summary',fecha:'2026-12-18T18:00:00Z',titulo:'Novedad: pedidos y envíos juntos, y regalos para clientes',texto:'En Facturas ahora ves cada pedido y su envío en una sola línea; al tocarla, dos botones (Pedido / Envío) muestran cada factura, tu ganancia y cuánto queda para regalos. En Cuenta → «Regalos para clientes» eliges qué % de la ganancia cobrada apartas para regalos y registras lo que retiras.'},
+ {id:'app-2026-12-17-tutorial',ir:'#cuenta',hl:'#tourAgain',fecha:'2026-12-17T21:00:00Z',titulo:'Tutorial guiado',texto:'Cuando abras tu panel por primera vez en un teléfono, una guía te señala dónde están las solicitudes, tus clientes, las facturas, los avisos y tu cuenta. Puedes saltarla y repetirla desde Cuenta → «Ver el tutorial».'},
  {id:'app-2026-12-16-registro',fecha:'2026-12-16T23:30:00Z',titulo:'Clientes nuevos entran solos',texto:'Ahora tus clientes nuevos se registran por su cuenta con su dirección completa y su propio PIN, y entran de una vez. Los verás en Mis clientes con la etiqueta «Nuevo» durante 3 días, y en su ficha verás cómo llegaron. Si el dueño prefiere aprobar cada registro, te aparece en Inicio como «Acceso por aprobar» y puedes avisar al cliente por WhatsApp, SMS, correo o llamada.'},
  {id:'app-2026-12-16-accesos',fecha:'2026-12-16T22:00:00Z',titulo:'Clientes nuevos con enlace de invitación',texto:'Tus clientes ya pueden invitar amigos con su enlace personal. Quien lo abre pide su acceso y te llega a Inicio como «Acceso por aprobar»: al aprobarlo se crea su cliente y su PIN, y se lo envías por WhatsApp.'},
  {id:'app-2026-12-15-sonido',fecha:'2026-12-16T01:00:00Z',titulo:'Sonido en los avisos',texto:'Cuando llega una factura nueva por publicar suena un tonito suave. Puedes apagarlo en Personalizar mi app, en Sonido.'},
@@ -1135,7 +1181,7 @@ const APP_NEWS=[
  {id:'app-2026-12-14-reportes',fecha:'2026-12-15T04:30:00Z',titulo:'Novedad: comentarios y reportes',texto:'En Cuenta > Enviar un comentario o reporte puedes mandar al dueño un error, una sugerencia, una queja o una pregunta, con captura de pantalla si quieres. Ahí mismo ves su respuesta y el estado (Recibido, En revisión o Resuelto) y puedes valorarla con 👍 o 👎. Máximo 5 al día.'},
  {id:'app-2026-12-17-cambios',fecha:'2026-12-17T05:00:00Z',titulo:'Novedad: cambios de cumpleaños y teléfono de tus clientes',texto:'Si un cliente quiere cambiar su cumpleaños o su teléfono, te llega una solicitud en Cumpleaños (y en Inicio) para aprobarla o rechazarla. En Mis clientes verás la etiqueta «Datos incompletos» en quien aún no actualizó su dirección.'},
  {id:'app-2026-12-14-cumples',fecha:'2026-12-15T02:00:00Z',titulo:'Novedad: cumpleaños de tus clientes',texto:'Ahora puedes anotar el cumpleaños de cada cliente en Editar datos (día y mes; el año es opcional), y tus clientes también pueden ponerlo ellos en su cuenta. Te avisamos aquí 7 días antes, el día anterior y el mismo día. En Clientes > Cumpleaños ves quién cumple en el mes y lo felicitas por WhatsApp con un toque. Solo ves los cumpleaños de tus clientes.'},
- {id:'app-2026-12-18-tasa',fecha:'2026-12-18T17:00:00Z',titulo:'Novedad: tu tasa en las facturas',texto:'En Cuenta > Cargos por cambio y tasa ves la tasa de referencia del dueño y puedes marcar «Usar la tasa del dueño». Tus facturas salen con tu tasa (o la del dueño si lo marcas). Si la desmarcas, vuelves a la tuya.'},
+ {id:'app-2026-12-18-tasa',ir:'#cuenta',hl:'[data-ac="cam"] summary',fecha:'2026-12-18T17:00:00Z',titulo:'Novedad: tu tasa en las facturas',texto:'En Cuenta > Cargos por cambio y tasa ves la tasa de referencia del dueño y puedes marcar «Usar la tasa del dueño». Tus facturas salen con tu tasa (o la del dueño si lo marcas). Si la desmarcas, vuelves a la tuya.'},
  {id:'app-2026-12-14-cargos',fecha:'2026-12-15T01:00:00Z',titulo:'Novedad: % de cargo también en pesos y desglose en la factura',texto:'En Cuenta > Cargos ahora pones un % de cargo para Efectivo CUP y Tarjeta/Transferencia CUP, igual que para Efectivo USD, y las tasas de cambio están en una sección aparte. La factura calcula el total con la tasa y muestra el cargo como línea propia (por ejemplo "100 USD + cargo 10%: 10 USD"). Además, tus clientes eligen cómo van a pagar al hacer el pedido y su factura solo muestra esos métodos; lo ves en cada solicitud.'},
  {id:'app-2026-12-14-conexion',fecha:'2026-12-14T23:30:00Z',titulo:'Novedad: aviso de falta de conexión',texto:'Si te quedas sin internet aparece una franja arriba con el botón Reconectar. Sin conexión puedes ver lo último guardado, pero no hacer cambios. Además, el dueño puede eliminar clientes de la sucursal avisándote el motivo.'},
  {id:'app-2026-12-14-revision',fecha:'2026-12-14T23:00:00Z',titulo:'Novedad: tus clientes aceptan o piden cambios',texto:'Ahora tus clientes pueden aceptar sus facturas de pedido, pedir cambios o rechazarlas. En Facturas ves el estado de cada una (aceptada, pide cambios, rechazada). Si rechaza, el dueño cancela el pedido. Si cambian artículos o precios después, el cliente debe revisarla otra vez.'},
@@ -1205,11 +1251,17 @@ function respBox(a){
  if(r.canal)h+=`<small style="display:block;margin-top:8px">${r.mensaje?'Tu mensaje al dueño: «'+esc(r.mensaje)+'»':'Te comunicaste con el dueño por '+({whatsapp:'WhatsApp',sms:'SMS',llamada:'llamada',correo:'correo',app:'la app'}[r.canal]||r.canal)+'.'}</small>`;
  return h;
 }
+/* al abrir un aviso que habla de un botón concreto, ese botón hace un zoom breve (nunca en pantallas o facturas enteras) */
+let HLSEL='';
+function hlRun(){if(!HLSEL)return;const sel=HLSEL,t0=Date.now(),tick=()=>{if(HLSEL!==sel)return;const e=document.querySelector(sel);
+ if(e){HLSEL='';try{e.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}setTimeout(()=>{e.classList.remove('hlp');void e.offsetWidth;e.classList.add('hlp');setTimeout(()=>e.classList.remove('hlp'),2400)},400);return}
+ if(Date.now()-t0<3000)setTimeout(tick,150);else HLSEL=''};tick()}
 function noticesView(){
  const fresh=new Set(unseen().map(a=>a.id));
  app.innerHTML=`<h2>Avisos</h2>
- ${allAvisos().map(a=>`<div class="card ${fresh.has(a.id)?'fresh':''}">${a.tipo==='sistema'?'<span class="tagc">Automático</span><br>':''}<b>${esc(a.titulo)}</b><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:6px 0 0">${esc(a.texto)}</pre><small>${fresh.has(a.id)?'<b style="color:var(--pk-t)">Nuevo</b> · ':''}${ago(a.fecha)}</small>${a.tipo==='aviso'?respBox(a):''}</div>`).join('')||'<div class="card">Todavía no hay avisos. Aquí verás los mensajes del dueño y cuando se resuelvan tus pedidos.</div>'}`;
+ ${allAvisos().map(a=>`<div class="card ${fresh.has(a.id)?'fresh':''}"${a.ir?` data-ir="${esc(a.ir)}" data-hl="${esc(a.hl||'')}" style="cursor:pointer"`:''}>${a.tipo==='sistema'?'<span class="tagc">Automático</span><br>':''}<b>${esc(a.titulo)}</b><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:6px 0 0">${esc(a.texto)}</pre><small>${fresh.has(a.id)?'<b style="color:var(--pk-t)">Nuevo</b> · ':''}${ago(a.fecha)}</small>${a.tipo==='aviso'?respBox(a):''}</div>`).join('')||'<div class="card">Todavía no hay avisos. Aquí verás los mensajes del dueño y cuando se resuelvan tus pedidos.</div>'}`;
  write('suc-avisos-vistos',allAvisos().map(a=>a.id));
+ app.querySelectorAll('[data-ir]').forEach(c=>c.addEventListener('click',e=>{if(e.target.closest('button,a,textarea,input,select'))return;HLSEL=c.dataset.hl||'';location.hash=c.dataset.ir;if(HLSEL)setTimeout(hlRun,50)}));
  $('#na').hidden=true;
  const redo=()=>noticesView();
  app.querySelectorAll('[data-lei]').forEach(b=>b.onclick=async()=>{if(await responder(b.dataset.lei,{}))redo()});
@@ -1267,7 +1319,7 @@ function show(){
  $('#top').hidden=false;$('#tabs').hidden=false;skin();
  const h=location.hash.slice(1)||'inicio';
  const [k,id]=[h.split('-')[0],h.slice(h.indexOf('-')+1)];
- tab=h==='inicio'?'inicio':h==='cumples'||h==='accesos'||h==='bloqueos'?'clientes':['clientes','cliente','nuevo','editar','pedido','fac','envio','bloquear'].includes(k)?'clientes':h==='facturas'||k==='factura'?'facturas':h==='cuenta'||h==='estilo'||h==='reporte'?'cuenta':h==='avisos'?'avisos':'solicitudes';
+ tab=h==='inicio'?'inicio':h==='cumples'||h==='accesos'||h==='bloqueos'?'clientes':['clientes','cliente','nuevo','editar','pedido','fac','envio','bloquear'].includes(k)?'clientes':h==='facturas'||k==='factura'||k==='orden'?'facturas':h==='cuenta'||h==='estilo'||h==='reporte'?'cuenta':h==='avisos'?'avisos':'solicitudes';
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  const n=pending().length;$('#nb').hidden=!n;$('#nb').textContent=n;
  const nu=h==='avisos'?0:unseen().length;$('#na').hidden=!nu;$('#na').textContent=nu;
@@ -1281,6 +1333,7 @@ function show(){
  else if(k==='cliente')clientView(id);
  else if(h==='facturas')invoicesView();
  else if(k==='factura')sheetView(+id);
+ else if(k==='orden')ordenView(decodeURIComponent(id));
  else if(k==='fac')invoiceView(id);
  else if(k==='envio')envioForm(id);
  else if(k==='editar')clientForm(clients.find(x=>x.id===id)||null);
@@ -1356,14 +1409,18 @@ function tourPlace(){
  const st=TOUR[tourI],sp=d.querySelector('.tsp'),card=d.querySelector('.tcard');
  const el=st.sel?document.querySelector(st.sel):null;
  if(el&&el.offsetParent!==null){
-  const r=el.getBoundingClientRect(),pad=6;
+  /* la app puede estar ampliada con «zoom» (tamaño de letra): se mide con una pieza de prueba para que el recuadro caiga exactamente sobre el campo o el botón */
+  let pr=d.querySelector('.tpr');if(!pr){pr=document.createElement('div');pr.className='tpr';pr.style.cssText='position:absolute;left:100px;top:100px;width:100px;height:100px;opacity:0;pointer-events:none';d.appendChild(pr)}
+  const q=pr.getBoundingClientRect(),k=q.width/100||1,ox=q.left-100*k,oy=q.top-100*k,cx=v=>(v-ox)/k,cy=v=>(v-oy)/k;
+  const r=el.getBoundingClientRect(),pad=4,rad=getComputedStyle(el).borderRadius;
   sp.classList.remove('none');
-  sp.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px`;
-  const ch=card.offsetHeight,below=r.bottom+pad+14,room=innerHeight-below;
-  card.style.top=(room>=ch+12?below:Math.max(12,r.top-pad-14-ch))+'px';
+  sp.style.cssText=`left:${cx(r.left-pad)}px;top:${cy(r.top-pad)}px;width:${(r.width+pad*2)/k}px;height:${(r.height+pad*2)/k}px;border-radius:calc(${rad&&rad!=='0px'?rad:'10px'} + ${pad}px)`;
+  const ch=card.offsetHeight*k,below=r.bottom+pad+14,room=innerHeight-below;
+  card.style.top=cy(room>=ch+12?below:Math.max(12,r.top-pad-14-ch))+'px';
  }else{
   sp.classList.add('none');sp.removeAttribute('style');
-  card.style.top=Math.max(12,(innerHeight-card.offsetHeight)/2)+'px';
+  const pr=d.querySelector('.tpr'),q=pr?pr.getBoundingClientRect():null,k=q?q.width/100||1:1,oy=q?q.top-100*k:0;
+  card.style.top=(Math.max(12,(innerHeight-card.offsetHeight*k)/2)-oy)/k+'px';
  }
 }
 /* solo sale tras entrar con el PIN por primera vez en este teléfono (no a quien ya usaba la app) */
