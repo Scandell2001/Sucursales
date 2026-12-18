@@ -123,9 +123,10 @@ body.dk :is(main,body.dk #lock,body.dk #undo,body.dk .sheet) :is(button,body.dk 
 details.sendmenu{background:none;border:0;border-radius:0;padding:0;box-shadow:none}details.sendmenu>summary{width:100%;padding:0 14px;min-height:46px;justify-content:center}
 
 #tour{position:fixed;inset:0;z-index:9000}
-#tour .tsp{position:absolute;border-radius:16px;box-shadow:0 0 0 9999px rgba(12,10,14,.78);border:2px solid #fff;transition:all .25s ease;pointer-events:none}
+#tour .tsp{position:absolute;border-radius:16px;box-shadow:0 0 0 9999px rgba(12,10,14,.78);border:2px solid #fff;transition:all .38s cubic-bezier(.22,.8,.3,1);pointer-events:none}
 #tour .tsp.none{box-shadow:none;border:0;background:rgba(12,10,14,.78);inset:0;width:auto;height:auto}
-#tour .tcard{position:absolute;left:16px;right:16px;max-width:420px;margin:0 auto;background:#fff;color:#17151a;border-radius:20px;padding:18px 18px 14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+#tour{animation:tfade .35s ease both}@keyframes tfade{from{opacity:0}to{opacity:1}}
+#tour .tcard{transition:top .38s cubic-bezier(.22,.8,.3,1);position:absolute;left:16px;right:16px;max-width:420px;margin:0 auto;background:#fff;color:#17151a;border-radius:20px;padding:18px 18px 14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
 #tour .tcard b{display:block;font-size:19px;margin-bottom:6px}
 #tour .tcard p{margin:0 0 12px;font-size:15.5px;line-height:1.45}
 #tour .tdots{display:flex;gap:6px;margin-bottom:12px}
@@ -134,7 +135,7 @@ details.sendmenu{background:none;border:0;border-radius:0;padding:0;box-shadow:n
 #tour .tbtn button{margin:0;min-height:44px;white-space:nowrap}
 #tour .tbtn .tskip{background:none;border:0;box-shadow:none;flex:none;white-space:nowrap;color:#6d6670;text-decoration:underline;padding:0 8px;min-width:0;width:auto}
 #tour .tbtn .tgo{margin-left:auto}
-@media (prefers-reduced-motion:reduce){#tour .tsp{transition:none}}
+@media (prefers-reduced-motion:reduce){#tour .tsp,#tour .tcard{transition:none!important}#tour{animation:none}}
 .phrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;margin-top:6px}.phrow select,.phrow input{margin:0;min-width:0}
 @keyframes hlpz{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(214,51,108,0)}40%{transform:scale(1.07);box-shadow:0 0 0 6px rgba(214,51,108,.4)}}
 .hlp{animation:hlpz .7s ease-in-out 1;position:relative;z-index:2}
@@ -1211,6 +1212,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-18-vigila',fecha:'2026-12-19T00:40:00Z',titulo:'Novedad: aviso si la app no puede revisar',texto:'Si la app de Android lleva un rato sin poder revisar novedades, te avisa (como máximo una vez al día) para que la abras con internet y se actualice.'},
  {id:'app-2026-12-18-nombre',fecha:'2026-12-19T00:10:00Z',titulo:'Novedad: nombre neutro de la app',texto:'La app de Android se llama ahora «Panel Sucursal». Para ver el nombre nuevo en el icono, instala de nuevo la APK.'},
  {id:'app-2026-12-18-descarga',ir:'#cuenta',fecha:'2026-12-18T23:50:00Z',titulo:'Novedad: descarga la app de Android',texto:'En Cuenta ya puedes descargar la app de Android de la sucursal. En iPhone, la tarjeta te explica cómo añadirla a la pantalla de inicio.'},
  {id:'app-2026-12-18-apk',ir:'#cuenta',hl:'[data-ac="avs"] summary',fecha:'2026-12-18T23:45:00Z',titulo:'Novedad: app de Android con avisos',texto:'Si instalas la APK de la sucursal, en Cuenta → «Avisos en el teléfono» puedes activar avisos con sonido de solicitudes nuevas, avisos del dueño y accesos por aprobar, aunque la app esté cerrada.'},
@@ -1453,6 +1455,7 @@ function tourGo(i){
  d.querySelector('b').textContent=st.t;d.querySelector('p').textContent=st.x;
  d.querySelector('.tback').hidden=i===0;d.querySelector('.tskip').hidden=i===TOUR.length-1;
  d.querySelector('.tgo').textContent=i===TOUR.length-1?'Entendido':(i===0?'Empezar':'Siguiente');
+ if(!d.querySelector('.tcard').style.top)tourPlace();
  setTimeout(()=>{window.__tourStep=1;tourPlace()},30);
  setTimeout(()=>{try{d.querySelector('.tgo').focus()}catch(e){}},60);
 }
@@ -1460,12 +1463,13 @@ function tourPlace(){
  const d=document.getElementById('tour');if(!d||tourI<0)return;
  const st=TOUR[tourI],sp=d.querySelector('.tsp'),card=d.querySelector('.tcard');
  const el=st.sel?document.querySelector(st.sel):null;
+ const stepMove=window.__tourStep;window.__tourStep=0;
+ card.style.transition=stepMove?'':'none';
  if(el&&el.offsetParent!==null){
   /* la app puede estar ampliada con «zoom» (tamaño de letra): se mide con una pieza de prueba para que el recuadro caiga exactamente sobre el campo o el botón */
   let pr=d.querySelector('.tpr');if(!pr){pr=document.createElement('div');pr.className='tpr';pr.style.cssText='position:absolute;left:100px;top:100px;width:100px;height:100px;opacity:0;pointer-events:none';d.appendChild(pr)}
   const q=pr.getBoundingClientRect(),k=q.width/100||1,ox=q.left-100*k,oy=q.top-100*k,cx=v=>(v-ox)/k,cy=v=>(v-oy)/k;
   const r=el.getBoundingClientRect(),pad=4,rad=getComputedStyle(el).borderRadius;
-  const stepMove=window.__tourStep;window.__tourStep=0;
   sp.classList.remove('none');
   sp.style.cssText=`left:${cx(r.left-pad)}px;top:${cy(r.top-pad)}px;width:${(r.width+pad*2)/k}px;height:${(r.height+pad*2)/k}px;border-radius:calc(${rad&&rad!=='0px'?rad:'10px'} + ${pad}px)`;
   /* salto limpio entre pasos: solo se desliza al cambiar de paso; los reajustes por scroll o cambios de pantalla no se animan */
