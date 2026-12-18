@@ -1,0 +1,21 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba de conexión</title>
+<style>body{font:17px -apple-system,system-ui,sans-serif;margin:0;padding:24px;background:#faf7ef;color:#1c1605}h1{font:700 26px Georgia,serif;margin:0 0 6px}p{color:#5b5236}.r{background:#fff;border:1px solid #e5dcc0;border-radius:14px;padding:14px 16px;margin:12px 0}.ok{border-color:#2e8b57}.mal{border-color:#c0392b}b{display:block}small{color:#6b5f3d;word-break:break-all}button{font:600 18px inherit;padding:14px 22px;border-radius:12px;border:0;background:#4f586b;color:#fff;width:100%}</style></head><body>
+<h1>Prueba de conexión</h1><p>Esta página comprueba si tu teléfono llega al servidor. Toca el botón, espera unos segundos y mándale una captura de pantalla a quien te ayuda.</p>
+<button id="go">Probar ahora</button><div id="out"></div>
+<script>
+const SERV='https://scandell-clientes.davinccy01.workers.dev';
+const out=document.getElementById('out');
+function add(ok,t,d){const e=document.createElement('div');e.className='r '+(ok?'ok':'mal');e.innerHTML='<b>'+(ok?'✅ ':'❌ ')+t+'</b><small></small>';e.querySelector('small').textContent=d||'';out.appendChild(e)}
+async function t(name,fn){const t0=Date.now();try{const d=await fn();add(true,name,(Date.now()-t0)+' ms'+(d?' · '+d:''))}catch(e){add(false,name,(e&&e.name||'Error')+': '+(e&&e.message||'')+' ('+(Date.now()-t0)+' ms)')}}
+document.getElementById('go').onclick=async()=>{
+ out.innerHTML='';
+ add(navigator.onLine!==false,'El teléfono dice que tiene internet',navigator.onLine===false?'Sin conexión':'');
+ add(true,'Tu teléfono',navigator.userAgent);
+ try{const k=await caches.keys();add(true,'Versión guardada de la app',k.join(', ')||'ninguna')}catch(e){add(false,'No se pudo leer la versión guardada',String(e))}
+ await t('Llega al servidor (POST)',async()=>{const c=new AbortController();setTimeout(()=>c.abort(),15000);const r=await fetch(SERV+'/api/registro/info',{method:'POST',body:'{}',signal:c.signal,cache:'no-store'});const j=await r.json();return 'respuesta '+r.status+(j.ok?' · servidor responde bien':'')});
+ await t('Llega al servidor (GET)',async()=>{const c=new AbortController();setTimeout(()=>c.abort(),15000);const r=await fetch(SERV+'/api/estado?x='+Date.now(),{signal:c.signal,cache:'no-store'});return 'respuesta '+r.status});
+ await t('Llega a GitHub (esta misma página)',async()=>{const r=await fetch('config.js?x='+Date.now(),{cache:'no-store'});return 'respuesta '+r.status});
+ add(true,'Listo','Si «Llega al servidor» sale en rojo, el problema es la conexión del teléfono con el servidor (prueba con datos móviles o con otra red wifi).');
+};
+</script></body></html>
