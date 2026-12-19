@@ -1087,6 +1087,29 @@ async function repView(){
  };
  app.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{const [v,id]=b.dataset.v.split(':');try{await api(REP_P+'reporte/valorar',{id,valor:v});repView()}catch(er){say(er.message)}});
 }
+const MAXPX=4;let ptsDraft=null;
+/* otros puntos de atención: se editan en un borrador y se guardan todos juntos */
+function ptxRead(){(ptsDraft||[]).forEach((p,i)=>{const g=id=>document.getElementById(id);if(!g('px_m'+i))return;p.provincia=g('px_p'+i).value;p.municipio=g('px_m'+i).value.trim();p.direccion=g('px_d'+i).value.trim();p.telefono=telVal('px_t'+i);p.horario=g('px_h'+i).value.trim()})}
+function ptxDraw(){
+ const box=document.getElementById('ptx');if(!box)return;
+ const provs=(me.provincias||[]).length?me.provincias:[(me.punto&&me.punto.provincia)||''];
+ box.innerHTML=ptsDraft.length?ptsDraft.map((p,i)=>`<div class="card" style="margin:10px 0"><b>Punto ${i+2}</b>
+ <label for="px_p${i}">Provincia</label><select id="px_p${i}">${provs.map(v=>`<option${v===(p.provincia||provs[0])?' selected':''}>${esc(v)}</option>`).join('')}</select>
+ <label for="px_m${i}">Municipio</label><input id="px_m${i}" maxlength="60" value="${esc(p.municipio||'')}" placeholder="Ej.: Bauta">
+ <label for="px_d${i}">Dirección</label><input id="px_d${i}" maxlength="160" value="${esc(p.direccion||'')}" placeholder="Calle, número, entre calles, reparto">
+ ${telBox('px_t'+i,'Teléfono de contacto (si lo dejas vacío, usamos el tuyo)',p.telefono||'','Ej.: 5xxxxxxx')}
+ <label for="px_h${i}">Horario (opcional)</label><input id="px_h${i}" maxlength="80" value="${esc(p.horario||'')}" placeholder="Ej.: Lunes a sábado, 9 a 6">
+ <button type="button" data-px="${i}">Quitar este punto</button></div>`).join(''):'<small>Todavía no tienes otros puntos.</small>';
+ box.querySelectorAll('[data-px]').forEach(b=>b.onclick=()=>{ptxRead();ptsDraft.splice(+b.dataset.px,1);ptxDraw()});
+ const a=document.getElementById('ptadd');if(a)a.disabled=ptsDraft.length>=MAXPX;
+}
+function ptxWire(){
+ if(!document.getElementById('ptx'))return;
+ if(ptsDraft===null)ptsDraft=(me.puntos||[]).map(p=>({...p}));
+ ptxDraw();
+ $('#ptadd').onclick=()=>{ptxRead();if(ptsDraft.length>=MAXPX)return say('Ya tienes el máximo de puntos.');ptsDraft.push({id:'',provincia:(me.provincias||[])[0]||'',municipio:'',direccion:'',telefono:'',horario:''});ptxDraw()};
+ $('#ptsv').onclick=async()=>{ptxRead();try{const d=await api('/api/sucursal/puntos',{puntos:ptsDraft.map(p=>({id:p.id,provincia:p.provincia,municipio:p.municipio,direccion:p.direccion,telefono:p.telefono,horario:p.horario}))});me.puntos=d.puntos;write('suc-yo',me);ptsDraft=null;say('Listo, guardé tus puntos de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
+}
 function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
  <div class="card"><b>${esc(me.nombre)}</b><small>${esc(me.telefono)}</small><small>Provincias que atiendes: ${esc((me.provincias||[]).join(', ')||'ninguna todavía')}</small></div>
@@ -1104,6 +1127,7 @@ function accountView(){
  <label for="ph">Horario (opcional)</label><input id="ph" maxlength="80" value="${esc((me.punto&&me.punto.horario)||'')}" placeholder="Ej.: Lunes a sábado, 9 a 6">
  <label for="pmo">Si cambiaste de lugar o de teléfono, cuéntales por qué a tus clientes (opcional)</label><input id="pmo" maxlength="240" placeholder="Ej.: Me mudé a otro reparto"><small>Si lo escribes y cambió tu municipio, dirección o teléfono, tus clientes reciben un aviso con el motivo.</small>
  <button class="pri" id="pgs">Guardar mi punto de atención</button></div></details>
+ <details class="acc" data-ac="pto2"${accOpen.includes('pto2')?' open':''}><summary>📍 Otros puntos de atención${(me.puntos||[]).length?' ('+me.puntos.length+')':''}</summary><div class="card"><small>¿Atiendes más de un lugar? Por ejemplo, La Lisa en La Habana y Bauta en Artemisa. Añade aquí cada uno, hasta ${MAXPX} además del principal. Cada cliente verá el punto de su zona. Los cambios se guardan al pulsar «Guardar mis puntos».</small>${(me.provincias||[]).length<2?'<small>Para atender otra provincia, pídele al dueño que la agregue a tu sucursal.</small>':''}<div id="ptx"></div><button type="button" id="ptadd" style="margin-top:8px">+ Añadir otro punto</button><button class="pri" id="ptsv">Guardar mis puntos</button></div></details>
  <details class="acc" data-ac="grp"${accOpen.includes('grp')?' open':''}><summary>👥 Grupo de WhatsApp de mis clientes${grp.pedidos>0?' ('+grp.pedidos+' piden el enlace)':''}</summary><div class="card"><small>${grp.enlace?'Tus clientes ven este enlace en su app (Cuenta) y pueden unirse con un toque.':'Aún no pusiste tu enlace. '+(grp.pedidos>0?grp.pedidos+(grp.pedidos===1?' cliente lo solicita.':' clientes lo solicitan.'):'Tus clientes podrán pedirlo desde su app.')}</small>
  <label for="gl">Enlace del grupo</label><input id="gl" inputmode="url" autocapitalize="none" maxlength="80" placeholder="https://chat.whatsapp.com/…" value="${esc(grp.enlace||'')}"><button class="pri" id="gg">Guardar enlace</button><small>En WhatsApp: abre tu grupo, toca su nombre y elige «Invitar mediante enlace». Dejar vacío lo quita.</small></div></details>
  <details class="acc" data-ac="cta"${accOpen.includes('cta')?' open':''}><summary>💼 Mi cuenta con el dueño</summary><div class="card" id="ctn"><small>Cargando…</small></div>
@@ -1185,7 +1209,7 @@ function accountView(){
   $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value,destino:(cuentaDe($('#rm1').value)||{}).info||''});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
  };
  if($('#clc'))$('#clc').onclick=async()=>{try{await navigator.clipboard.writeText(clientLink());say('Enlace copiado.')}catch(e){$('#clk').select();say('Mantén el dedo sobre el enlace para copiarlo.')}};
- avisosBoxS();
+ avisosBoxS();ptxWire();
  $('#pgs').onclick=async()=>{try{const d=await api('/api/sucursal/punto',{provincia:$('#pp').value,municipio:$('#pm').value.trim(),direccion:$('#pd').value.trim(),telefono:telVal('pt'),horario:$('#ph').value.trim(),motivo:$('#pmo').value.trim()});me.punto=d.punto;me.mudanza=d.mudanza;say('Listo, guardé tu punto de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
  $('#gg').onclick=async()=>{try{const d=await api('/api/sucursal/grupo',{enlace:$('#gl').value.trim()});grp={enlace:d.enlace,pedidos:d.enlace?0:grp.pedidos};write('suc-grupo',grp);say(d.enlace?'Enlace guardado. Tus clientes ya lo ven.':'Enlace quitado.');accountView()}catch(err){say(err.message)}};
  $('#mgs').onclick=()=>{cuentasS={};CTA_M.forEach((m,n)=>{const a=$('#ca'+n).value.trim(),h=$('#ch'+n)?$('#ch'+n).value.trim():'';if(a||h)cuentasS[m]={a,h}});tplS={};for(const ch of ['wa','sms']){tplS[ch]={};for(const k of ['hi','note','bye']){const v=$('#tp_'+ch+'_'+k).value.trim();if(v)tplS[ch][k]=v}}write('suc-cuentas',cuentasS);write('suc-tpl',tplS);say('Guardado.')};
@@ -1214,6 +1238,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-19-puntos',ir:'#cuenta',hl:'[data-ac="pto2"] summary',fecha:'2026-12-19T06:30:00Z',titulo:'Novedad: varios puntos de atención',texto:'Si atiendes más de un lugar, por ejemplo La Lisa en La Habana y Bauta en Artemisa, ahora puedes añadirlos todos en Cuenta → «Otros puntos de atención». Tus clientes verán el punto de su zona.'},
  {id:'app-2026-12-19-lnegra',fecha:'2026-12-19T06:00:00Z',titulo:'Novedad: te avisamos sobre tus propuestas',texto:'Cuando el dueño acepta o rechaza una propuesta tuya para la lista negra, ahora te llega un aviso (y una notificación si las tienes activadas).',ir:'#cuenta'},
  {id:'app-2026-12-19-sincargo',fecha:'2026-12-19T05:00:00Z',titulo:'Novedad: sin cargo por transferencia',texto:'En Cuenta → «Cargos por cambio y tasa» puedes activar «Sin cargo por transferencia». Si lo activas, tus clientes no pagan el cargo extra al pagar con transferencia. Lo asumes tú.',ir:'#cuenta'},
  {id:'app-2026-12-19-icono',fecha:'2026-12-19T04:00:00Z',titulo:'Novedad: icono nuevo',texto:'La app de sucursales estrena icono: una tienda con un globo, en blanco y negro. Si instalaste la APK de Android, descárgala otra vez desde Cuenta para verlo.',ir:'#cuenta'},
