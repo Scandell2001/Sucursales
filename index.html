@@ -393,6 +393,8 @@ function apkCard(){
  if(/iPhone|iPad|iPod/i.test(ua))return `<div class="card"><b>📱 Instalar en iPhone</b><small>En Safari toca Compartir (el cuadro con la flecha) y elige «Añadir a pantalla de inicio». Así la usas como una app.</small></div>`;
  return '';
 }
+const cgW=()=>cuenta&&cuenta.reglas&&cuenta.reglasGuardadas===false;
+const cgAviso=h=>`<a class="card" href="#cuenta" style="display:block;color:inherit;text-decoration:none;border:2px solid #c0392b"><span class="tagc" style="color:#c0392b">⚠️ Configura tus cargos</span><div class="row"><b>Aún no has guardado tus cargos</b><small>Tus clientes no verán ningún cargo extra en sus facturas. Entra en Cuenta, pon tu % y pulsa «Guardar cargos».</small></div></a>`;
 function homeView(){
  const hr=new Date().getHours(),hi=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches';
  const cobrar=facts.filter(x=>x.f.resta&&x.f.resta!=='0.00 USD'&&!x.cancelado);
@@ -408,6 +410,7 @@ function homeView(){
  pending().slice(0,3).forEach(x=>items.push(`<a class="card" href="#sol-${esc(x.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Solicitud por revisar</span><div class="row"><b>${esc(cname(x))}</b><small>${x.articulos.length} artículo${x.articulos.length>1?'s':''}</small></div></a>`));
  const idx=x=>facts.indexOf(x);
  cobrar.slice(0,4).forEach(x=>items.push(`<a class="card" href="#factura-${idx(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Por cobrar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)}</small></div><b>${esc(x.f.resta)}</b></div></a>`));
+ if(cgW())items.unshift(cgAviso());
  if(!puntoOk())items.unshift(`<a class="card" href="#cuenta" data-pto="1" style="display:block;color:inherit;text-decoration:none;border:2px solid var(--gold)"><span class="tagc">📍 Completa tu punto de atención</span><div class="row"><b>Pon tu municipio y tu teléfono</b><small>Para sugerirte a los clientes cercanos</small></div></a>`);
  app.innerHTML=`<h2>${hi}</h2><p class="muted" style="margin:0">${esc(me.nombre)} · ${new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})}</p>
  <div class="hg">
@@ -878,7 +881,7 @@ function revTag(x){
 async function sheetView(i){
  const x=facts[i];
  if(!x){location.hash='#facturas';return}
- app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p>${x.espera&&!x.cancelado?`<div class="card" style="border:2px solid var(--gold,#c9a227)"><b>Esta factura espera tu revisión</b><small>El dueño ya le puso los precios. Tu cliente aún no la ve. Abajo están los totales con los cargos de tu Cuenta (los cambias en Cuenta > Cargos por cambio y tasa). Cuando estén bien, publícala.</small>${(x.f.opcionesPago||[]).map(o=>`<div class="row" style="margin-top:6px"><span>${esc(o.metodo)}${o.nota&&o.nota!=='Sin cargo'?`<small>${esc(o.nota)}</small>`:''}</span><b>${esc(o.total)}</b></div>`).join('')}<button class="pri wide" id="pubf" style="margin-top:12px">Publicar al cliente</button></div>`:''}
+ app.innerHTML=`<h2>${esc(x.nombre||'Cliente')}</h2><p class="muted">${x.tipo==='envio'?'Factura de envío':'Factura de pedido'} ${esc(x.f.numero)}</p>${x.espera&&!x.cancelado?`<div class="card" style="border:2px solid var(--gold,#c9a227)"><b>Esta factura espera tu revisión</b><small>El dueño ya le puso los precios. Tu cliente aún no la ve. ${cgW()?'<b style="color:#c0392b">Ojo: aún no has guardado tus cargos, por eso no ves ningún % extra.</b> ':''}Abajo están los totales con los cargos de tu Cuenta (los cambias en Cuenta > Cargos por cambio y tasa). Cuando estén bien, publícala.</small>${(x.f.opcionesPago||[]).map(o=>`<div class="row" style="margin-top:6px"><span>${esc(o.metodo)}${o.nota&&o.nota!=='Sin cargo'?`<small>${esc(o.nota)}</small>`:''}</span><b>${esc(o.total)}</b></div>`).join('')}<button class="pri wide" id="pubf" style="margin-top:12px">Publicar al cliente</button></div>`:''}
  ${x.oculta?`<div class="card"><small>🙈 Este cliente ${x.oculta==='quitado'?'quitó':'archivó'} este pedido de su lista. Tú lo sigues viendo aquí.</small></div>`:''}${tardaX(x)?`<div class="card" style="border:2px solid var(--gold,#c9a227)"><b>⏰ ${esc(esperaTxt(x))}</b><small>Tu cliente espera ver su factura. Revisa los cargos y publícala.</small></div>`:''}
  ${revTag(x)?`<div class="card"><b>${esc(revTag(x))}</b>${x.f.respuesta&&x.f.respuesta.vigente&&x.f.respuesta.mensaje?`<small>“${esc(x.f.respuesta.mensaje)}”</small>`:''}${x.f.respuesta&&x.f.respuesta.vigente&&x.f.respuesta.estado==='cambios'?'<small>El dueño recibe su petición y te avisa si cambia la factura.</small>':''}</div>`:''}
  <div id="sh"><p class="muted center">Preparando factura…</p></div>
@@ -1183,7 +1186,7 @@ function accountView(){
   $('#rml').innerHTML=(d.remesas||[]).length?`<h4 style="margin:14px 0 6px">Mis remesas</h4>${d.remesas.slice(0,12).map(r=>`<div class="card"><div class="row"><div><b>${esc(r.metodo)}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}${r.motivo?`<small>${esc(r.motivo)}</small>`:''}</div><div style="text-align:right"><b>${esc(mt(r))}</b><small>${esc(r.estado)}</small></div></div>${r.estado==='pendiente'?`<button data-ra="${esc(r.id)}" style="margin-top:8px">Cancelar esta remesa</button>`:''}</div>`).join('')}`:'';
   app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{try{await api('/api/sucursal/remesa/anular',{id:b.dataset.ra});say('Remesa cancelada.');pintaCta(await loadCuenta())}catch(err){say(err.message)}});
   const r=d.reglas,sw=(k,v)=>`<label style="display:flex;gap:10px;align-items:center;margin-top:4px;min-height:44px;padding:4px 0;font-size:14px"><input type="checkbox" id="${k}" ${v?'checked':''} style="width:22px;height:22px;flex:none;margin:0"> Cobrar este cargo a mi cliente</label>`;
-  $('#crg').innerHTML=`<h4 style="margin:0 0 4px">Tasas de cambio del USD</h4><small>A cuántos CUP cobras 1 USD cuando el cliente paga en pesos. Si lo dejas vacío se usa tu tasa de Cuenta.</small>
+  $('#crg').innerHTML=`${d.reglasGuardadas===false?'<div class="card" style="border:2px solid #c0392b"><b>⚠️ Aún no has guardado tus cargos</b><small>Mientras no pulses «Guardar cargos», tus clientes no verán ningún cargo extra en sus facturas.</small></div>':''}<h4 style="margin:0 0 4px">Tasas de cambio del USD</h4><small>A cuántos CUP cobras 1 USD cuando el cliente paga en pesos. Si lo dejas vacío se usa tu tasa de Cuenta.</small>
   <label for="cg2">Efectivo CUP: CUP por 1 USD</label><input id="cg2" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 410'))}" value="${r.cup_efectivo.tasa||''}">
   <label for="cg3">Tarjeta / Transferencia CUP: CUP por 1 USD</label><input id="cg3" inputmode="decimal" placeholder="${esc(String(d.tasa||'Ej. 415'))}" value="${r.cup_transf.tasa||''}">
   <h4 style="margin:16px 0 4px">Cargo extra de la sucursal (%)</h4><small>Lo que te cuesta cambiar lo que cobras por Zelle o PayPal. Se calcula sobre el total ya convertido y sale en la factura como una línea aparte. Zelle y PayPal no llevan cargo.</small>
@@ -1241,6 +1244,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-19-cargos',fecha:'2026-12-19T13:30:00Z',titulo:'Aviso si no has guardado tus cargos',texto:'Si todavía no has pulsado «Guardar cargos» en Cuenta, ahora te aparece un aviso rojo en Inicio, en Cuenta y en las facturas por publicar. Mientras no los guardes, tus clientes no ven ningún cargo extra.',ir:'#cuenta'},
  {id:'app-2026-12-19-grupo',fecha:'2026-12-19T10:00:00Z',titulo:'Arreglo: enlace del grupo de WhatsApp',texto:'Ya puedes guardar el enlace de tu grupo tal como lo copia WhatsApp, aunque traiga cosas al final como «?mode=…». Antes lo rechazaba por error.',ir:'#cuenta'},
  {id:'app-2026-12-19-cambios',fecha:'2026-12-19T09:00:00Z',titulo:'Aviso al dueño de tus cambios',texto:'Cuando cambies tu punto de atención, tus otros puntos, tu tasa, tus reglas de cobro o tu PIN, el dueño recibirá un aviso de que lo cambiaste (sin ver tu PIN).'},
  {id:'app-2026-12-19-badge',fecha:'2026-12-19T08:00:00Z',titulo:'Novedad: nuevo icono en las notificaciones',texto:'Los avisos de este panel ahora muestran el iconito de la tiendecita.'},
