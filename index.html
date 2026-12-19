@@ -408,7 +408,7 @@ function homeView(){
  pending().slice(0,3).forEach(x=>items.push(`<a class="card" href="#sol-${esc(x.id)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Solicitud por revisar</span><div class="row"><b>${esc(cname(x))}</b><small>${x.articulos.length} artículo${x.articulos.length>1?'s':''}</small></div></a>`));
  const idx=x=>facts.indexOf(x);
  cobrar.slice(0,4).forEach(x=>items.push(`<a class="card" href="#factura-${idx(x)}" style="display:block;color:inherit;text-decoration:none"><span class="tagc">Por cobrar</span><div class="row"><div><b>${esc(x.nombre||'Cliente')}</b><small>${x.tipo==='envio'?'Envío':'Pedido'} ${esc(x.f.numero)}</small></div><b>${esc(x.f.resta)}</b></div></a>`));
- if(!puntoOk())items.unshift(`<a class="card" href="#cuenta" data-pto="1" style="display:block;color:inherit;text-decoration:none;border:2px solid var(--gold)"><span class="tagc">📍 Completa tu punto de atención</span><div class="row"><b>Pon tu municipio, dirección y teléfono</b><small>Para sugerirte a los clientes cercanos</small></div></a>`);
+ if(!puntoOk())items.unshift(`<a class="card" href="#cuenta" data-pto="1" style="display:block;color:inherit;text-decoration:none;border:2px solid var(--gold)"><span class="tagc">📍 Completa tu punto de atención</span><div class="row"><b>Pon tu municipio y tu teléfono</b><small>Para sugerirte a los clientes cercanos</small></div></a>`);
  app.innerHTML=`<h2>${hi}</h2><p class="muted" style="margin:0">${esc(me.nombre)} · ${new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})}</p>
  <div class="hg">
   ${tile('#solicitudes','Solicitudes por revisar',np,np?'Toca para revisarlas':'Todo al día',np>0)}
@@ -1089,17 +1089,19 @@ async function repView(){
 }
 const MAXPX=4;let ptsDraft=null;
 /* otros puntos de atención: se editan en un borrador y se guardan todos juntos */
-function ptxRead(){(ptsDraft||[]).forEach((p,i)=>{const g=id=>document.getElementById(id);if(!g('px_m'+i))return;p.provincia=g('px_p'+i).value;p.municipio=g('px_m'+i).value.trim();p.direccion=g('px_d'+i).value.trim();p.telefono=telVal('px_t'+i);p.horario=g('px_h'+i).value.trim()})}
+function ptxRead(){(ptsDraft||[]).forEach((p,i)=>{const g=id=>document.getElementById(id);if(!g('px_m'+i))return;p.provincia=g('px_p'+i).value;p.municipio=g('px_m'+i).value.trim();p.mostrar=g('px_s'+i).checked;p.direccion=p.mostrar?g('px_d'+i).value.trim():'';p.telefono=telVal('px_t'+i);p.horario=g('px_h'+i).value.trim()})}
 function ptxDraw(){
  const box=document.getElementById('ptx');if(!box)return;
  const provs=(me.provincias||[]).length?me.provincias:[(me.punto&&me.punto.provincia)||''];
  box.innerHTML=ptsDraft.length?ptsDraft.map((p,i)=>`<div class="card" style="margin:10px 0"><b>Punto ${i+2}</b>
  <label for="px_p${i}">Provincia</label><select id="px_p${i}">${provs.map(v=>`<option${v===(p.provincia||provs[0])?' selected':''}>${esc(v)}</option>`).join('')}</select>
  <label for="px_m${i}">Municipio</label><input id="px_m${i}" maxlength="60" value="${esc(p.municipio||'')}" placeholder="Ej.: Bauta">
- <label for="px_d${i}">Dirección</label><input id="px_d${i}" maxlength="160" value="${esc(p.direccion||'')}" placeholder="Calle, número, entre calles, reparto">
+ <label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="px_s${i}" data-pxs="${i}"${p.mostrar?' checked':''} style="width:auto;margin-top:3px"><span>Mostrar la dirección exacta de este punto<small style="display:block">Si no lo marcas, solo se ven el municipio y la provincia.</small></span></label>
+ <div id="pxw${i}"${p.mostrar?'':' hidden'}><label for="px_d${i}">Dirección exacta</label><input id="px_d${i}" maxlength="160" value="${esc(p.direccion||'')}" placeholder="Calle, número, entre calles, reparto"></div>
  ${telBox('px_t'+i,'Teléfono de contacto (si lo dejas vacío, usamos el tuyo)',p.telefono||'','Ej.: 5xxxxxxx')}
  <label for="px_h${i}">Horario (opcional)</label><input id="px_h${i}" maxlength="80" value="${esc(p.horario||'')}" placeholder="Ej.: Lunes a sábado, 9 a 6">
  <button type="button" data-px="${i}">Quitar este punto</button></div>`).join(''):'<small>Todavía no tienes otros puntos.</small>';
+ box.querySelectorAll('[data-pxs]').forEach(c=>c.onchange=()=>{document.getElementById('pxw'+c.dataset.pxs).hidden=!c.checked});
  box.querySelectorAll('[data-px]').forEach(b=>b.onclick=()=>{ptxRead();ptsDraft.splice(+b.dataset.px,1);ptxDraw()});
  const a=document.getElementById('ptadd');if(a)a.disabled=ptsDraft.length>=MAXPX;
 }
@@ -1107,8 +1109,8 @@ function ptxWire(){
  if(!document.getElementById('ptx'))return;
  if(ptsDraft===null)ptsDraft=(me.puntos||[]).map(p=>({...p}));
  ptxDraw();
- $('#ptadd').onclick=()=>{ptxRead();if(ptsDraft.length>=MAXPX)return say('Ya tienes el máximo de puntos.');ptsDraft.push({id:'',provincia:(me.provincias||[])[0]||'',municipio:'',direccion:'',telefono:'',horario:''});ptxDraw()};
- $('#ptsv').onclick=async()=>{ptxRead();try{const d=await api('/api/sucursal/puntos',{puntos:ptsDraft.map(p=>({id:p.id,provincia:p.provincia,municipio:p.municipio,direccion:p.direccion,telefono:p.telefono,horario:p.horario}))});me.puntos=d.puntos;write('suc-yo',me);ptsDraft=null;say('Listo, guardé tus puntos de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
+ $('#ptadd').onclick=()=>{ptxRead();if(ptsDraft.length>=MAXPX)return say('Ya tienes el máximo de puntos.');ptsDraft.push({id:'',provincia:(me.provincias||[])[0]||'',municipio:'',direccion:'',mostrar:false,telefono:'',horario:''});ptxDraw()};
+ $('#ptsv').onclick=async()=>{ptxRead();try{const d=await api('/api/sucursal/puntos',{puntos:ptsDraft.map(p=>({id:p.id,provincia:p.provincia,municipio:p.municipio,direccion:p.direccion,mostrar:!!p.mostrar,telefono:p.telefono,horario:p.horario}))});me.puntos=d.puntos;write('suc-yo',me);ptsDraft=null;say('Listo, guardé tus puntos de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
 }
 function accountView(){
  app.innerHTML=`<h2>Mi cuenta</h2>
@@ -1119,10 +1121,11 @@ function accountView(){
  ${apkCard()}
  ${clientLink()?`<div class="card"><b>Enlace para mis clientes</b><small>Mándalo a tus clientes. Al abrirlo e instalar la app, saldrá con tu nombre y tu logo.</small><input id="clk" readonly value="${esc(clientLink())}" style="margin:8px 0"><button id="clc">Copiar enlace</button></div>`:''}
  <details class="acc" data-ac="avs"${accOpen.includes('avs')?' open':''}><summary>🔔 Avisos en el teléfono</summary><div class="card" id="avbox"></div></details>
- <details class="acc" data-ac="pto"${accOpen.includes('pto')||!puntoOk()?' open':''}><summary>📍 Mi punto de atención${puntoOk()?'':' ⚠️ falta completar'}</summary><div class="card"><small>Aquí dices dónde atiendes y cómo contactarte. Así, cuando un cliente nuevo se registre por su municipio, la app podrá sugerirle tu sucursal si le queda cerca. Los clientes verán tu municipio, dirección, teléfono y horario.</small>
+ <details class="acc" data-ac="pto"${accOpen.includes('pto')||!puntoOk()?' open':''}><summary>📍 Mi punto de atención${puntoOk()?'':' ⚠️ falta completar'}</summary><div class="card"><small>Aquí dices dónde atiendes y cómo contactarte. Así, cuando un cliente nuevo se registre por su municipio, la app podrá sugerirle tu sucursal si le queda cerca. Tus clientes verán tu municipio, provincia, teléfono y horario. Tu dirección exacta (calle y número) solo se muestra si tú lo decides.</small>
  <label for="pp">Provincia</label><select id="pp">${((me.provincias||[]).length?me.provincias:[(me.punto&&me.punto.provincia)||'']).map(v=>`<option${v===((me.punto&&me.punto.provincia)||'')?' selected':''}>${esc(v)}</option>`).join('')}</select>
  <label for="pm">Municipio</label><input id="pm" maxlength="60" value="${esc((me.punto&&me.punto.municipio)||'')}" placeholder="Ej.: Holguín">
- <label for="pd">Dirección</label><input id="pd" maxlength="160" value="${esc((me.punto&&me.punto.direccion)||'')}" placeholder="Calle, número, entre calles, reparto">
+ <label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="pshow" ${me.punto&&me.punto.mostrar?'checked':''} style="width:auto;margin-top:3px"><span>Mostrar mi dirección exacta<small style="display:block">Si no lo marcas, tus clientes y el dueño solo ven tu municipio y tu provincia. Si lo marcas, también verán tu calle y número.</small></span></label>
+ <div id="pdw"${me.punto&&me.punto.mostrar?'':' hidden'}><label for="pd">Dirección exacta</label><input id="pd" maxlength="160" value="${esc((me.punto&&me.punto.direccion)||'')}" placeholder="Calle, número, entre calles, reparto"></div>
  ${telBox('pt','Teléfono de contacto',(me.punto&&me.punto.telefono)||'','Ej.: 5xxxxxxx')}
  <label for="ph">Horario (opcional)</label><input id="ph" maxlength="80" value="${esc((me.punto&&me.punto.horario)||'')}" placeholder="Ej.: Lunes a sábado, 9 a 6">
  <label for="pmo">Si cambiaste de lugar o de teléfono, cuéntales por qué a tus clientes (opcional)</label><input id="pmo" maxlength="240" placeholder="Ej.: Me mudé a otro reparto"><small>Si lo escribes y cambió tu municipio, dirección o teléfono, tus clientes reciben un aviso con el motivo.</small>
@@ -1209,8 +1212,8 @@ function accountView(){
   $('#rmo').onclick=async()=>{try{$('#rmo').disabled=true;await api('/api/sucursal/remesa',{metodo:$('#rm1').value,monto:$('#rm2').value,tasa:$('#rm3').value,nota:$('#rm4').value,destino:(cuentaDe($('#rm1').value)||{}).info||''});say('Remesa registrada. El dueño la confirmará.');$('#rmf').innerHTML='';$('#rmb').hidden=false;pintaCta(await loadCuenta())}catch(err){say(err.message);$('#rmo').disabled=false}};
  };
  if($('#clc'))$('#clc').onclick=async()=>{try{await navigator.clipboard.writeText(clientLink());say('Enlace copiado.')}catch(e){$('#clk').select();say('Mantén el dedo sobre el enlace para copiarlo.')}};
- avisosBoxS();ptxWire();
- $('#pgs').onclick=async()=>{try{const d=await api('/api/sucursal/punto',{provincia:$('#pp').value,municipio:$('#pm').value.trim(),direccion:$('#pd').value.trim(),telefono:telVal('pt'),horario:$('#ph').value.trim(),motivo:$('#pmo').value.trim()});me.punto=d.punto;me.mudanza=d.mudanza;say('Listo, guardé tu punto de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
+ avisosBoxS();ptxWire();$('#pshow').onchange=()=>{$('#pdw').hidden=!$('#pshow').checked};
+ $('#pgs').onclick=async()=>{try{const d=await api('/api/sucursal/punto',{provincia:$('#pp').value,municipio:$('#pm').value.trim(),direccion:$('#pshow').checked?$('#pd').value.trim():'',mostrar:$('#pshow').checked,telefono:telVal('pt'),horario:$('#ph').value.trim(),motivo:$('#pmo').value.trim()});me.punto=d.punto;me.mudanza=d.mudanza;say('Listo, guardé tu punto de atención.');accountView()}catch(e){say(e.message||'No se pudo guardar.')}};
  $('#gg').onclick=async()=>{try{const d=await api('/api/sucursal/grupo',{enlace:$('#gl').value.trim()});grp={enlace:d.enlace,pedidos:d.enlace?0:grp.pedidos};write('suc-grupo',grp);say(d.enlace?'Enlace guardado. Tus clientes ya lo ven.':'Enlace quitado.');accountView()}catch(err){say(err.message)}};
  $('#mgs').onclick=()=>{cuentasS={};CTA_M.forEach((m,n)=>{const a=$('#ca'+n).value.trim(),h=$('#ch'+n)?$('#ch'+n).value.trim():'';if(a||h)cuentasS[m]={a,h}});tplS={};for(const ch of ['wa','sms']){tplS[ch]={};for(const k of ['hi','note','bye']){const v=$('#tp_'+ch+'_'+k).value.trim();if(v)tplS[ch][k]=v}}write('suc-cuentas',cuentasS);write('suc-tpl',tplS);say('Guardado.')};
  if($('#sct'))$('#sct').onchange=async()=>{const on=$('#sct').checked;try{const d=await api('/api/sucursal/sin-cargo',{on});me.sinCargoT=!!d.sinCargoT;write('suc-yo',me);say(on?'Tus clientes ya no pagan el cargo por transferencia.':'Tus clientes vuelven a pagar el cargo por transferencia.')}catch(e){$('#sct').checked=!on;say(e.message)}};
@@ -1238,6 +1241,7 @@ function ago(iso){
 }
 /* mejoras de la app para la sucursal: se añaden aquí con cada versión que le importe */
 const APP_NEWS=[
+ {id:'app-2026-12-19-direccion',ir:'#cuenta',hl:'[data-ac="pto"] summary',fecha:'2026-12-19T07:00:00Z',titulo:'Novedad: tú decides si muestras tu dirección',texto:'Ahora tu dirección exacta (calle y número) no se muestra a menos que tú lo pidas. Por defecto, tus clientes y el dueño solo ven tu municipio y tu provincia. Si quieres mostrarla, marca «Mostrar mi dirección exacta» en Cuenta → Mi punto de atención.'},
  {id:'app-2026-12-19-puntos',ir:'#cuenta',hl:'[data-ac="pto2"] summary',fecha:'2026-12-19T06:30:00Z',titulo:'Novedad: varios puntos de atención',texto:'Si atiendes más de un lugar, por ejemplo La Lisa en La Habana y Bauta en Artemisa, ahora puedes añadirlos todos en Cuenta → «Otros puntos de atención». Tus clientes verán el punto de su zona.'},
  {id:'app-2026-12-19-lnegra',fecha:'2026-12-19T06:00:00Z',titulo:'Novedad: te avisamos sobre tus propuestas',texto:'Cuando el dueño acepta o rechaza una propuesta tuya para la lista negra, ahora te llega un aviso (y una notificación si las tienes activadas).',ir:'#cuenta'},
  {id:'app-2026-12-19-sincargo',fecha:'2026-12-19T05:00:00Z',titulo:'Novedad: sin cargo por transferencia',texto:'En Cuenta → «Cargos por cambio y tasa» puedes activar «Sin cargo por transferencia». Si lo activas, tus clientes no pagan el cargo extra al pagar con transferencia. Lo asumes tú.',ir:'#cuenta'},
