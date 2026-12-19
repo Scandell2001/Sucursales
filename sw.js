@@ -1,6 +1,6 @@
 // Guarda la app para que abra sin internet. Los datos no pasan por aqui.
-const V='sucursal-v90';
-const FILES=['./','index.html','config.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-192.webp'];
+const V='sucursal-v91';
+const FILES=['./','index.html','config.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-192.webp','badge-tienda.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('sucursal-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
@@ -17,5 +17,5 @@ self.addEventListener('fetch',e=>{
  }));
 });
 /* avisos al teléfono (Web Push sin texto) */
-self.addEventListener('push',e=>e.waitUntil(self.registration.showNotification('Panel Sucursal',{body:'Tienes algo nuevo. Toca para verlo.',icon:'icon-192.png',badge:'icon-192.png',tag:'suc-aviso',renotify:true})));
+self.addEventListener('push',e=>e.waitUntil(self.registration.showNotification('Panel Sucursal',{body:'Tienes algo nuevo. Toca para verlo.',icon:'icon-192.png',badge:'badge-tienda.png',tag:'suc-aviso',renotify:true})));
 self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{for(const c of l){if('focus' in c)return c.focus()}return self.clients.openWindow('./#solicitudes')}))});
